@@ -1,0 +1,263 @@
+/* Finora Radar. Số tiền luôn lấy từ backend, màn hình chỉ trình bày và gửi thao tác mô phỏng. */
+(function (Finora) {
+'use strict';
+
+const { esc } = Finora.lib.format;
+const TABS = { insights: 'Dòng tiền', detect: 'Khoản cần xử lý', prevent: 'Thử thay đổi luật' };
+const BUCKETS = {
+  fee: 'Phí hợp lệ', refund: 'Hoàn khách hợp lệ', pending: 'Còn trong hạn',
+  outstanding: 'Đối tác còn phải trả', unverified: 'Chưa đủ bằng chứng', received: 'Ngân hàng đã ghi Có',
+};
+const FIELDS = { fee: 'valid_fee_vnd', refund: 'valid_refund_vnd', pending: 'pending_vnd',
+  outstanding: 'outstanding_vnd', unverified: 'unverified_vnd', received: 'verified_received_vnd' };
+const REASONS = {
+  WITHIN_DEADLINE: 'Chưa tới hạn chuyển tiền', SETTLEMENT_LATE: 'Quá hạn, chưa có lô quyết toán',
+  FEE_OVERCHARGE: 'Phí trừ cao hơn hợp đồng', PARTNER_REPORTS_PAID_BANK_SILENT: 'Đối tác báo đã chi, sao kê chưa có',
+  CONTRACT_FEE: 'Theo hợp đồng', COMPLETED_REFUND: 'Có chứng từ hoàn', BANK_CREDIT_ALLOCATED: 'Báo Có đã phân bổ',
+  UNALLOCATED_BANK_CREDIT: 'Có báo Có chưa phân bổ', UNEXPLAINED_RESIDUAL: 'Còn khoản chưa giải thích được',
+  RECEIPT_NOT_ALLOCATED: 'Tiền về theo lô chưa phân bổ', EXPECTATION_UNKNOWN: 'Thiếu căn cứ tính tiền phải nhận',
+};
+const VIOLATIONS = {
+  OUTSIDE_SCOPE_CHANGED: 'Luật sửa cả giao dịch ngoài phạm vi thông báo', IN_SCOPE_MISSED: 'Luật bỏ sót giao dịch trong phạm vi',
+  PREFIX_REMOVED_WRONGLY: 'Luật cắt mã sai số lần hoặc sai độ dài', AMBIGUOUS_PAIR_CHOSEN: 'Luật tự chọn khi có nhiều khoản ngang nhau',
+};
+const VERDICTS = { BLOCKED: ['Chặn', 'danger'], REVIEW_REQUIRED: ['Cần người duyệt', 'warn'], INCONCLUSIVE: ['Chưa kết luận được', 'warn'] };
+const READERS = { live: ['SmartReader', 'good'], local: ['OCR Tesseract đọc từ ảnh', 'good'], fixture: ['Bản nhập sẵn, chưa qua OCR', 'warn'] };
+const AI_NOTES = { MODEL_OFF: 'AI đang tắt trên máy chủ. Gợi ý theo quy tắc vẫn dùng được.', NOTHING_READ: 'Hãy mở ít nhất một chứng từ trước khi hỏi AI.',
+  MODEL_NOT_CONFIGURED: 'Máy chủ chưa cấu hình mô hình AI.', MODEL_UNAVAILABLE: 'Mô hình AI không trả lời. Gợi ý theo quy tắc vẫn dùng được.',
+  MALFORMED_ANSWER: 'AI trả lời sai định dạng nên đã bị loại.' };
+const STATUS = { OPEN: 'Đang mở', WAITING_EVIDENCE: 'Chờ chứng từ' };
+const PAIR = { PAIRED: 'Đã ghép', UNPAIRED: 'Chưa ghép', AMBIGUOUS: 'Mơ hồ, giữ lại', UNKNOWN: 'Chưa xác định' };
+const ORDER_LIMIT = 12;
+
+const vnd = n => Number.isSafeInteger(n) ? `${n.toLocaleString('vi-VN')} ₫` : 'Chưa xác định';
+const day = value => /^\d{4}-\d{2}-\d{2}/.test(value || '') ? value.slice(0, 10).split('-').reverse().join('/') : 'chưa có';
+const why = code => REASONS[code] || code;
+const tag = (text, tone = 'neutral') => `<span class="va-tag va-${tone}">${esc(text)}</span>`;
+const fresh = shop => ({ shop, tab: 'insights', data: null, error: '', open: '', busy: false, notice: null, preview: null,
+  wide: false, plans: {}, files: {}, confirmed: {}, retry: null, ai: {}, readError: null });
+
+let model = fresh(''), root = null, token = 0;
+
+function summary(flow) {
+  const gap = Number.isSafeInteger(flow.gross_order_vnd) && Number.isSafeInteger(flow.verified_received_vnd)
+    ? flow.gross_order_vnd - flow.verified_received_vnd : null;
+  const row = key => `<li><button type="button" class="va-line" data-va="bucket:${key}" aria-expanded="${model.open === key}">
+      <span>${BUCKETS[key]}</span><strong>${vnd(flow[FIELDS[key]])}</strong></button>${model.open === key ? details(flow, key) : ''}</li>`;
+  return `<div class="va-bridge">
+      <div><span>Bán hàng ghi nhận</span><strong>${vnd(flow.gross_order_vnd)}</strong></div>
+      <div><span>Ngân hàng đã nhận</span><strong>${vnd(flow.verified_received_vnd)}</strong></div>
+      <div class="va-gap"><span>Chênh lệch cần giải thích</span><strong>${vnd(gap)}</strong></div>
+    </div>
+    ${flow.is_complete ? '' : `<p class="va-note va-warn" role="status">Báo cáo chưa đủ dữ liệu: ${flow.reason_codes.map(c => esc(why(c))).join(', ') || 'chưa rõ lý do'}.</p>`}
+    <h3>Khoản chênh gồm những gì</h3>
+    <ul class="va-list">${['fee', 'refund', 'pending', 'outstanding', 'unverified'].map(row).join('')}</ul>
+    <dl class="va-facts"><div><dt>Phải nhận sau phí và hoàn</dt><dd>${vnd(flow.expected_net_vnd)}</dd></div>
+      <div><dt>Tổn thất đã xác nhận</dt><dd>${vnd(flow.confirmed_loss_vnd)}</dd></div>
+      <div><dt>Phải hoàn khách</dt><dd>${vnd(flow.customer_payable_vnd)}</dd></div>
+      <div><dt>Báo Có chưa phân bổ</dt><dd>${vnd(flow.unallocated_vnd)}</dd></div></dl>
+    <ul class="va-list">${row('received')}</ul>`;
+}
+
+function details(flow, key) {
+  const stores = new Map();
+  for (const item of flow.breakdown.filter(r => r.bucket === key && r.amount_vnd !== 0)) {
+    const store = item.store_id || 'Chưa rõ cửa hàng';
+    if (!stores.has(store)) stores.set(store, []);
+    stores.get(store).push(item);
+  }
+  if (!stores.size) return '<p class="va-note">Không có khoản nào trong nhóm này.</p>';
+  return `<div class="va-detail">${[...stores].sort().map(([store, rows]) => {
+    const total = rows.every(r => Number.isSafeInteger(r.amount_vnd)) ? rows.reduce((s, r) => s + r.amount_vnd, 0) : null;
+    const more = rows.length - ORDER_LIMIT;
+    return `<section><h4>${esc(store)} <span>${vnd(total)}</span></h4><ul>${rows.slice(0, ORDER_LIMIT).map(r => `<li>
+        <span>${esc(r.order_id || r.batch_id)}</span><span>${esc(why(r.reason))}</span><strong>${vnd(r.amount_vnd)}</strong>
+        <small>${r.evidence_ids.map(esc).join(', ')}</small></li>`).join('')}</ul>
+      ${more > 0 ? `<p class="va-note">Còn ${more} đơn khác, đã tính vào tổng.</p>` : ''}</section>`;
+  }).join('')}</div>`;
+}
+
+function planView(id) {
+  const plan = model.plans[id];
+  if (!plan) return `<button type="button" class="va-button" data-va="plan:${esc(id)}">Cần xem gì tiếp?</button>`;
+  const read = plan.read.map(r => `<li>${esc(r.title)}: <strong>${esc(r.content)}</strong> (${r.origin === 'synthetic' ? 'mô phỏng' : esc(r.origin)})</li>`).join('');
+  const next = plan.next ? `<p><strong>${esc(plan.next.title)}</strong>. ${esc(plan.next.reason)}.</p>
+      <button type="button" class="va-button" data-va="read:${esc(id)}">Mở chứng từ này</button>` :
+    `<p>${plan.stop_reason === 'ENOUGH_EVIDENCE' ? 'Đã đủ căn cứ phân biệt.' : 'Chưa đủ căn cứ để kết luận.'}</p>`;
+  return `<div class="va-plan"><h4>Chứng từ nên xem</h4>${read ? `<ul>${read}</ul>` : ''}${next}
+    <p class="va-note">Giả thuyết còn lại: ${plan.open_hypotheses.map(h => esc(h.text)).join('; ') || 'không có'}. Chi phí tính bằng đơn vị mô phỏng.${plan.restricted_exists ? ' Có nguồn ngoài quyền của bạn.' : ''}</p>${aiView(id, plan)}</div>`;
+}
+
+function aiView(id, plan) {
+  if (!plan.read.length) return '';
+  const ai = model.ai[id], names = new Map(plan.read.map(r => [r.evidence_id, r.title])), open = new Set(plan.open_hypotheses.map(h => h.id));
+  if (!ai) return `<button type="button" class="va-button" data-va="ai:${esc(id)}" ${model.busy ? 'disabled' : ''}>Hỏi AI về chứng từ đã mở</button>`;
+  return `<h4>AI gợi ý ${tag('Chỉ để tham khảo', 'warn')}</h4>${ai.reason ? `<p>${esc(AI_NOTES[ai.reason] || 'AI chưa trả lời được.')}</p>` :
+    ai.suggestions.length ? `<ul>${ai.suggestions.map(s => `<li><strong>${esc(ai.names[s.hypothesis_id] || s.hypothesis_id)}</strong>${open.has(s.hypothesis_id) ? '' : ` ${tag('Quy tắc đã loại', 'danger')}`}. ${esc(s.reason)} <small>Căn cứ: ${s.evidence_ids.map(e => esc(names.get(e) || e)).join(', ')}</small></li>`).join('')}</ul>` :
+    '<p>AI thấy chứng từ chưa đủ để gợi ý.</p>'}
+    <p class="va-note">${ai.model ? `Mô hình ${esc(ai.model)}. ` : ''}${ai.rejected ? `Đã loại ${ai.rejected} gợi ý dẫn sai nguồn. ` : ''}Quy tắc quyết định kết luận, AI không sửa số tiền.</p>`;
+}
+
+function incidents(data) {
+  if (!data.incidents.length) return '<p class="va-note">Không có khoản nào cần xử lý.</p>';
+  const cases = new Map(data.cases.filter(c => c.release_id === data.release_id).map(c => [c.incident_id, c]));
+  return data.incidents.map(item => {
+    const found = cases.get(item.incident_id), file = found && model.files[found.case_id];
+    return `<article class="va-incident"><header><h3>${esc(item.title)}</h3><strong>${vnd(item.amount_vnd)}</strong></header>
+      <p>${esc(why(item.reason))}. ${item.order_ids.length} đơn: ${item.order_ids.map(esc).join(', ')}${item.batch_id ? `, lô ${esc(item.batch_id)}` : ''}. Hạn gồm ân hạn: ${day(item.due_with_grace)}.</p>
+      ${item.missing_evidence.length ? `<p>Còn thiếu: ${item.missing_evidence.map(e => esc(e.title)).join(', ')}.</p>` : ''}
+      ${found ? `<p>${tag(STATUS[found.status] || found.status, 'info')} Hồ sơ ${esc(found.case_id)} <button type="button" class="va-button" data-va="case:${esc(found.case_id)}">Xem hồ sơ</button></p>` :
+        `<button type="button" class="va-button va-primary" data-va="open:${esc(item.incident_id)}" ${model.busy ? 'disabled' : ''}>Lập hồ sơ tra soát</button>`}
+      ${file ? caseView(file) : ''}${item.batch_id ? planView(item.incident_id) : ''}</article>`;
+  }).join('');
+}
+
+function caseView(file) {
+  const p = file.review_preview;
+  return `<div class="va-plan"><p>Tạo lúc ${esc(file.created_at.slice(0, 16).replace('T', ' '))} UTC, người nhận ${esc(file.assignee_id)}.</p>
+    ${p ? `<p>${tag('Mô phỏng', 'warn')} ${esc(p.reason)}. Đề nghị xem xét lại hồ sơ, hệ thống không tự đóng.</p>
+      <table><thead><tr><th>Chỉ tiêu</th><th>Báo cáo gốc</th><th>Mô phỏng</th></tr></thead><tbody>${[
+        ['Ngân hàng đã nhận', 'verified_received_vnd'], ['Chưa đủ bằng chứng', 'unverified_vnd'], ['Còn trong hạn', 'pending_vnd'],
+        ['Đối tác còn phải trả', 'outstanding_vnd'], ['Phải nhận', 'expected_net_vnd']].map(([label, key]) =>
+        `<tr><td>${label}</td><td>${vnd(p.original[key])}</td><td>${vnd(p.simulated[key])}</td></tr>`).join('')}</tbody></table>` : ''}</div>`;
+}
+
+function prevent(data) {
+  const n = model.notice, labels = { partner_id: 'Đối tác', rail: 'Kênh', prefix: 'Tiền tố', effective_from: 'Từ ngày', effective_to: 'Đến ngày' };
+  const steps = !n ? data.notices.map(item => `<button type="button" class="va-button va-primary" data-va="notice:${esc(item.sample_id)}" ${model.busy ? 'disabled' : ''}>Đọc thông báo nhận ngày ${day(item.recorded_at)}</button>`).join('') || '<p class="va-note">Chưa có thông báo nào.</p>' : `
+    <div class="va-columns"><section><h3>Trích đoạn ${tag(...(READERS[n.ocr_mode] || [n.ocr_mode, 'warn']))}</h3>
+      <pre>${n.pages.map(p => esc(p.text)).join('\n')}</pre>${Number.isFinite(n.pages[0]?.confidence) ? `<p class="va-note">Độ tin cậy trung bình của OCR: ${Math.round(n.pages[0].confidence * 100)}%. Hãy đối chiếu với ảnh gốc trước khi xác nhận.</p>` : ''}
+      ${/^[A-Za-z0-9+/=]+$/.test(n.scan_png || '') ? `<details open><summary>Ảnh gốc</summary><img class="va-scan" src="data:image/png;base64,${n.scan_png}" alt="Ảnh thông báo gốc của đối tác"></details>` : ''}</section>
+    <section><h3>Phạm vi cần bạn xác nhận</h3><form data-va-form>${Object.entries(labels).map(([key, label]) => `
+      <label>${label}<input name="${key}" ${key.startsWith('effective') ? 'type="date"' : 'maxlength="40"'} value="${esc(model.confirmed[key] ?? n.parsed.fields[key] ?? '')}" ${key === 'effective_to' ? '' : 'required'}></label>`).join('')}
+      <label class="va-check"><input type="checkbox" name="wide" ${model.wide ? 'checked' : ''}> Thử luật rộng hơn: bỏ điều kiện kênh</label>
+      <button class="va-button va-primary" ${model.busy ? 'disabled' : ''}>Xác nhận phạm vi và chạy thử</button></form></section></div>`;
+  const failed = model.readError && !n ? `<div class="va-note va-danger" role="alert">${esc(model.readError.text)} <button type="button" class="va-button" data-va="typed:${esc(model.readError.id)}">Dùng bản nhập sẵn</button></div>` : '';
+  return failed + steps + (model.preview ? result(model.preview) : '');
+}
+
+function result(r) {
+  const [label, tone] = VERDICTS[r.verdict] || [r.verdict, 'neutral'], probe = r.counterexample;
+  const sample = r.changed_without_finding[0] || r.changed_ids[0];
+  return `<section class="va-result" aria-live="polite"><h3>Kết quả thử ${tag(label, tone)} ${tag('Mô phỏng', 'warn')}</h3>
+    <dl class="va-facts"><div><dt>Đơn phải tính lại</dt><dd>${r.touched_ids.length}/${r.work.orders_total}</dd></div>
+      <div><dt>Đơn đổi kết luận</dt><dd>${r.changed_ids.length}</dd></div>
+      <div><dt>Trước đó không có cảnh báo</dt><dd>${r.changed_without_finding.length}</dd></div>
+      <div><dt>Tiền vẫn còn mở, gồm khoản chưa đủ bằng chứng</dt><dd>${vnd(r.residual.receivable_vnd)}</dd></div></dl>
+    ${sample ? `<p>Ví dụ ${esc(sample)}: ${esc(PAIR[r.before[sample].status])} → ${esc(PAIR[r.after[sample].status])}. Ghép đúng mã không xóa khoản tiền còn thiếu.</p>` : ''}
+    <p>Chạy trên lịch sử: ${r.history.passes_history ? 'không thấy khác biệt với thông báo' : `${r.history.different_ids.length} đơn khác với thông báo`}. ${r.work.full_scan_equal ? 'Kết quả chọn lọc trùng với tính toàn bộ.' : 'Kết quả chọn lọc lệch với tính toàn bộ, không dùng được.'}</p>
+    ${probe.violation ? `<div class="va-plan"><h4>Phản ví dụ sau ${probe.cases} ca thử</h4><p>${esc(VIOLATIONS[probe.violation.code] || probe.violation.code)}. Mã đúng <code>${esc(probe.violation.expected)}</code>, luật cho ra <code>${esc(probe.violation.actual)}</code>.</p>
+      <table><thead><tr><th>Phía</th><th>Đối tác</th><th>Kênh</th><th>Mã</th><th>Ngày</th></tr></thead><tbody>${probe.input_rows.map(x => `<tr><td>${x.side === 'partner' ? 'Đối tác' : 'Cửa hàng'}</td><td>${esc(x.partner_id)}</td><td>${esc(x.rail)}</td><td><code>${esc(x.code)}</code></td><td>${day(x.day)}</td></tr>`).join('')}</tbody></table></div>` :
+      `<p>Không tìm thấy lỗi trong ${probe.cases} ca thử. Vẫn cần người duyệt.</p>`}
+    <p class="va-note">${r.limits.map(esc).join(' ')} Mã phiên ${esc(r.run_id)}.</p></section>`;
+}
+
+function body() {
+  if (model.error) return `<div class="va-note va-danger" role="alert">${esc(model.error)} <button type="button" class="va-button" data-va="reload">Tải lại</button></div>`;
+  if (!model.data) return '<p class="va-note" role="status">Đang tải báo cáo…</p>';
+  const d = model.data;
+  return `<p class="va-note">Số liệu chốt ${day(d.cashflow.as_of)}, kỳ ${day(d.cashflow.period_start)} đến ${day(d.cashflow.period_end)}, ${d.cashflow.orders} đơn. ${tag(d.source_mode === 'synthetic' ? 'Dữ liệu mô phỏng' : d.source_mode, 'warn')}</p>
+    <div class="va-tabs" role="tablist">${Object.entries(TABS).map(([key, label]) => `<button type="button" role="tab" aria-selected="${model.tab === key}" data-va="tab:${key}">${label}</button>`).join('')}</div>
+    <div role="tabpanel" aria-label="${TABS[model.tab]}">${model.tab === 'insights' ? summary(d.cashflow) : model.tab === 'detect' ? incidents(d) : prevent(d)}</div>
+    ${d.runs.length ? `<details class="va-history"><summary>Các lần chạy thử (${d.runs.length})</summary><ul>${d.runs.map(r => `<li><button type="button" class="va-button" data-va="run:${esc(r.run_id)}">${esc(r.run_id)}</button> ${esc((VERDICTS[r.verdict] || [r.verdict])[0])}${r.is_current ? '' : ' (phiên dữ liệu cũ)'}</li>`).join('')}</ul></details>` : ''}`;
+}
+
+const render = () => '<section class="vnpt-assurance"><header><h1>Finora Radar</h1><p>Vì sao tiền về ít hơn tiền bán, và cần làm gì tiếp theo.</p></header><div data-assurance></div></section>';
+function draw() { if (root) root.innerHTML = body(); }
+
+const path = (shop, tail) => `/api/merchants/${encodeURIComponent(shop)}/assurance${tail}`;
+const message = error => error.status === 409 || /vừa thay đổi|409/.test(error.message)
+  ? 'Dữ liệu đã đổi sang phiên khác. Hãy tải lại rồi thao tác lại.' : error.detail || error.message || 'Không kết nối được máy chủ.';
+
+// An answer is used only while the same shop, release and screen are still open.
+async function ask(tail, options, apply, failed) {
+  const mine = token, shop = model.shop, release = model.data?.release_id;
+  model.busy = true; draw();
+  try {
+    const answer = await Finora.api.request(path(shop, tail), options);
+    if (mine !== token || shop !== model.shop || release !== model.data?.release_id) return;
+    apply(answer);
+    if (Number.isInteger(answer.version) && model.data && options?.method === 'POST') model.data.version = answer.version;
+  } catch (error) {
+    if (mine !== token) return;
+    if (failed) failed(error); else model.error = message(error);
+  } finally {
+    if (mine === token) { model.busy = false; draw(); }
+  }
+}
+
+function send(tail, payload, apply, failed) {
+  // The same click keeps its request id, so pressing again after a lost answer cannot write twice.
+  const key = JSON.stringify([tail, payload]);
+  if (model.retry?.key !== key) model.retry = { key, id: `ui-${globalThis.crypto.randomUUID()}`, version: model.data.version };
+  const { id, version } = model.retry;
+  return ask(tail, { method: 'POST', payload: { ...payload, release_id: model.data.release_id, expected_version: version, request_id: id } },
+    answer => { model.retry = null; apply(answer); }, failed);
+}
+
+async function load() {
+  const mine = ++token, shop = model.shop;
+  try {
+    const data = await Finora.api.request(path(shop, '/overview'));
+    if (mine !== token || shop !== model.shop) return;
+    if (data.merchant_id !== shop) throw new Error('Phản hồi không thuộc cửa hàng đang mở.');
+    model.data = data; model.error = '';
+  } catch (error) {
+    if (mine !== token) return;
+    model.error = /404/.test(error.message) || error.status === 404 ? 'Finora Radar chưa được bật trên máy chủ.' : message(error);
+  }
+  draw();
+}
+
+function act(action) {
+  const [name, ...rest] = action.split(':'), id = rest.join(':');
+  if (name === 'reload') { const tab = model.tab; model = { ...fresh(model.shop), tab }; draw(); return load(); }
+  if (name === 'tab') model.tab = id;
+  if (name === 'bucket') model.open = model.open === id ? '' : id;
+  if (['tab', 'bucket'].includes(name)) return draw();
+  if (model.busy) return;
+  if (name === 'plan' || name === 'read') {
+    const plan = model.plans[id], seen = plan ? [...plan.read.map(r => r.evidence_id), ...(plan.next ? [plan.next.evidence_id] : [])] : [];
+    return ask(`/incidents/${encodeURIComponent(id)}/plan?seen=${encodeURIComponent(seen.join(','))}`, undefined, answer => { model.plans[id] = answer; delete model.ai[id]; });
+  }
+  if (name === 'ai') {
+    const seen = model.plans[id].read.map(r => r.evidence_id);
+    return ask(`/incidents/${encodeURIComponent(id)}/plan?seen=${encodeURIComponent(seen.join(','))}&model=1`, undefined,
+      answer => { model.ai[id] = answer.model; });
+  }
+  if (name === 'case') return ask(`/cases/${encodeURIComponent(id)}`, undefined, answer => { model.files[id] = answer; });
+  if (name === 'run') return ask(`/runs/${encodeURIComponent(id)}`, undefined, answer => {
+    model.preview = { ...answer.report, run_id: answer.run_id }; model.tab = 'prevent'; });
+  if (name === 'open') return send('/cases', { incident_id: id }, answer => { model.data.cases.push(answer); });
+  if (name === 'notice' || name === 'typed') return send('/read-notice', { sample_id: id, ...(name === 'typed' && { typed_copy: true }) },
+    answer => { model.notice = answer; model.confirmed = {}; model.readError = null; },
+    error => { if (error.code === 'notice_unavailable') model.readError = { id, text: error.detail }; else model.error = message(error); });
+}
+
+function submit(form) {
+  const values = Object.fromEntries(new FormData(form));
+  model.wide = !!values.wide; delete values.wide;
+  model.confirmed = values;
+  const confirmed = Object.fromEntries(Object.entries(values).filter(([, v]) => v));
+  const candidate = model.wide ? { prefix: confirmed.prefix, partner_id: confirmed.partner_id, rail: null,
+    effective_from: confirmed.effective_from, effective_to: confirmed.effective_to || null } : null;
+  return send('/preview', { draft_id: model.notice.draft_id, confirmed, candidate }, answer => {
+    model.preview = answer;
+    model.data.runs.push({ run_id: answer.run_id, verdict: answer.verdict, is_current: true });
+  });
+}
+
+function mount(node, shop = Finora.state.store.state.store) {
+  root = node;
+  model = fresh(shop); // never show another shop's figures while loading
+  node.addEventListener('click', event => {
+    const target = event.target.closest('[data-va]');
+    if (target) act(target.dataset.va);
+  });
+  node.addEventListener('submit', event => { event.preventDefault(); submit(event.target); });
+  draw();
+  return load();
+}
+
+Finora.views.assurance = { render, mount, act, submit, html: body, current: () => model };
+})(window.Finora);

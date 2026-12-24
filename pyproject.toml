@@ -1,0 +1,33 @@
+[project]
+name = "finora-engine"
+version = "0.1.0"
+description = "Finora C01 Data Integration + C02 Financial Intelligence engine (Hack4Biz S1 R2 T2)"
+requires-python = ">=3.11"
+dependencies = ["openpyxl>=3.1,<4", "pypdf>=5,<8", "defusedxml>=0.7,<1",
+                "tzdata; sys_platform == 'win32'"]
+
+[project.optional-dependencies]
+test = ["pytest>=8", "PyYAML>=6"]
+security = ["cryptography>=50"]
+ocr = [
+    "pypdfium2==5.12.1",
+    "Pillow>=13,<14",
+    "tesserocr==2.13.0",
+    "opencv-python-headless>=4.10,<5",
+    "pywin32>=308; sys_platform == 'win32'",
+]
+second-ocr = [
+    "onnxruntime==1.26.0",
+    "numpy>=1.26,<3",
+    "pypdfium2==5.12.1",
+    "Pillow>=13,<14",
+    "pywin32>=308; sys_platform == 'win32'",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests/backend", "tests/database"]
+pythonpath = ["src"]
+markers = [
+    "dataset: needs the read-only BTC dataset package",
+]
+addopts = "-ra -p no:cacheprovider"

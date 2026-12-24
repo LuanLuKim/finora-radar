@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#e7e5e1">
+  <title>Finora</title>
+  <link rel="icon" href="assets/finora-seal.svg">
+  <link rel="preload" as="font" href="assets/font/PlusJakartaSans.woff2" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/layout.css">
+  <link rel="stylesheet" href="css/components/ui.css">
+  <link rel="stylesheet" href="css/components/cash-flow.css">
+  <link rel="stylesheet" href="css/components/panels.css">
+  <link rel="stylesheet" href="css/components/store-picker.css">
+  <link rel="stylesheet" href="css/layout-responsive.css">
+  <link rel="stylesheet" href="css/views/overview.css">
+  <link rel="stylesheet" href="css/components/peek.css">
+  <link rel="stylesheet" href="css/views/overview-responsive.css">
+  <link rel="stylesheet" href="css/views/recovery.css">
+  <link rel="stylesheet" href="css/views/prevention.css">
+  <link rel="stylesheet" href="css/views/profile.css">
+  <link rel="stylesheet" href="css/views/strategy-tracking.css">
+  <link rel="stylesheet" href="css/views/store-memory.css">
+  <link rel="stylesheet" href="css/views/owner.css">
+  <link rel="stylesheet" href="css/views/owner-dashboard.css">
+  <link rel="stylesheet" href="css/views/owner-stores.css">
+  <link rel="stylesheet" href="css/views/owner-decisions.css">
+  <link rel="stylesheet" href="css/views/owner-channels.css">
+  <link rel="stylesheet" href="css/views/owner-planner.css">
+  <script defer src="js/core/namespace.js"></script>
+  <script defer src="js/core/config.js"></script>
+  <script defer src="js/core/debug.js"></script>
+  <script defer src="js/lib/format.js"></script>
+  <script defer src="js/lib/scenario.js"></script>
+  <script defer src="js/lib/stores.js"></script>
+  <script defer src="js/core/api.js"></script>
+  <link rel="stylesheet" href="css/views/accountant.css">
+  <link rel="stylesheet" href="css/views/receipts.css">
+  <link rel="stylesheet" href="css/views/capture-replay.css">
+  <link rel="stylesheet" href="css/views/policy-sources.css">
+  <link rel="stylesheet" href="css/views/order-ledger.css">
+  <link rel="stylesheet" href="css/views/dossier-export.css">
+  <link rel="stylesheet" href="css/views/source-import.css">
+  <link rel="stylesheet" href="css/views/order-status.css">
+  <link rel="stylesheet" href="css/views/followup.css">
+  <link rel="stylesheet" href="css/views/improvements.css">
+  <link rel="stylesheet" href="css/views/assurance.css">
+  <link rel="stylesheet" href="css/components/recommendation-board.css">
+  <link rel="stylesheet" href="css/components/agent-text.css">
+  <link rel="stylesheet" href="css/views/session.css">
+  <script defer src="js/components/ui.js"></script>
+  <script defer src="js/components/identity.js"></script>
+  <script defer src="js/core/session.js"></script>
+  <script defer src="js/data/accountant-api.js"></script>
+  <script defer src="js/views/capture-replay.js"></script>
+  <script defer src="js/boot.js"></script>
+</head>
+<body class="session-pending">
+  <main id="sign-in" class="session-page">
+    <section class="session-panel" aria-labelledby="session-title">
+      <div class="session-brand"><img src="assets/finora-seal.svg" width="44" height="44" alt="">Finora</div>
+      <h1 id="session-title">Chọn tài khoản demo</h1>
+      <p>Chọn vai trò để vào không gian làm việc.</p>
+      <div id="session-accounts"></div>
+      <p id="session-message" role="status" aria-atomic="true">Đang kiểm tra phiên…</p>
+      <footer>Đây là bản đăng nhập minh họa. Khi triển khai, bạn sẽ đăng nhập một lần qua ngân hàng (SSO).</footer>
+    </section>
+  </main>
+  <a class="skip" href="#content">Đến nội dung chính</a>
+  <div class="shell">
+    <header class="topbar">
+      <div class="sidebar">
+        <a href="#overview" class="brand" aria-label="Finora"><img src="assets/finora-seal.svg" alt="" width="44" height="44"><span>Finora</span></a>
+        <nav class="top-navigation" id="nav" aria-label="Điều hướng chính"></nav>
+      </div>
+      <div class="top-actions" id="top-actions"></div>
+    </header>
+    <main class="content" id="content" tabindex="-1"><div class="loading-page" role="status">Đang mở Finora…</div></main>
+  </div>
+  <dialog class="guide" id="guide" aria-labelledby="guide-title"></dialog>
+  <dialog id="drawer" aria-labelledby="drawer-title"></dialog>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>

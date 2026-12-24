@@ -1,0 +1,22 @@
+{
+  "version": "1",
+  "as_of": "2026-12-02T23:59:59+07:00",
+  "period_start": "2026-09-01",
+  "period_end": "2026-12-02",
+  "partner": {"id": "P01", "name": "Cổng thanh toán giả lập P01"},
+  "rails": {"VIETQR": {"method_code": "VIETQR", "rail_code": "VIETQR"}, "CARD": {"method_code": "CARD", "rail_code": "CARD_DOM"}},
+  "code_change": {"rail": "VIETQR", "prefix": "QR-", "effective_from": "2026-10-01", "announced_at": "2026-10-05T09:00:00+07:00", "notice": "notice-qr-prefix"},
+  "splits": {
+    "demo": [
+      {"merchant_id": "MCH-951", "name": "Chuỗi bán lẻ mô phỏng Sao Mai", "stores": ["S951-01", "S951-02"],
+       "card_v1": 125000000, "card_v2": 125000000, "qr_received": 228010000, "orders": [14, 14, 36],
+       "refund": 3000000, "pending": [5000000, 4000000, 3000000], "late": [3990000], "claimed": [3500000, 2500000],
+       "overcharge": 10000, "named": true},
+      {"merchant_id": "MCH-952", "name": "Cửa hàng mô phỏng Hoa Ban", "stores": ["S952-01"],
+       "card_v1": 20000000, "card_v2": 15000000, "qr_received": 41500000, "orders": [5, 4, 11],
+       "refund": 500000, "pending": [1200000], "late": [800000], "claimed": [], "overcharge": 0, "named": false}
+    ],
+    "dev": ["MCH-961", "MCH-962"],
+    "holdout": ["MCH-971", "MCH-972", "MCH-973"]
+  }
+}

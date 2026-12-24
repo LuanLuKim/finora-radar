@@ -1,0 +1,82 @@
+@font-face { font-family: "Be Vietnam Pro"; font-weight: 400; font-style: normal; font-display: swap; src: url("../assets/font/Regular.ttf") format("truetype"); }
+@font-face { font-family: "Be Vietnam Pro"; font-weight: 500; font-style: normal; font-display: swap; src: url("../assets/font/Medium.ttf") format("truetype"); }
+@font-face { font-family: "Be Vietnam Pro"; font-weight: 600; font-style: normal; font-display: swap; src: url("../assets/font/SemiBold.ttf") format("truetype"); }
+@font-face { font-family: "Be Vietnam Pro"; font-weight: 700; font-style: normal; font-display: swap; src: url("../assets/font/Bold.ttf") format("truetype"); }
+@font-face { font-family: "Be Vietnam Pro"; font-weight: 800; font-style: normal; font-display: swap; src: url("../assets/font/ExtraBold.ttf") format("truetype"); }
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  font-weight: 200 800;
+  font-style: normal;
+  font-display: swap;
+  src: url("../assets/font/PlusJakartaSans.woff2") format("woff2");
+}
+:root {
+  color-scheme: light;
+  --display: 'Plus Jakarta Sans', 'Be Vietnam Pro', sans-serif;
+  --ink: #191918; --muted: #61635f; --line: #e8e6e4; --edge: #d6d6d1;
+  --paper: #fbf9fa; --bg: #e7e5e1; --surface: #f1f0ee; --charcoal: #141211;
+  --pine: #375f4a; --mint: #8ebc98; --lilac: #c8c1d9; --apricot: #e5d6ae;
+  --accent-ink: #285b45; --focus: #176548;
+  --green: #285d44; --green-bg: #e4ede6; --sky: #544875; --sky-bg: #ebe7f2;
+  --amber: #7a4e1d; --amber-bg: #f5ebdc; --red: #973c37; --red-bg: #fbe9e6;
+  --radius: 21px;
+  --shadow: 0 1px 2px #2d302709, 0 5px 15px -8px #2d302719;
+  --float: 0 4px 12px #1928200a, 0 18px 50px -10px #26362a32;
+  --ease: cubic-bezier(.2,.78,.22,1);
+  font-family: 'Be Vietnam Pro', 'Segoe UI', sans-serif;
+  font-size: 15px; line-height: 1.55; color: var(--ink); background: var(--bg);
+  font-variant-numeric: tabular-nums;
+  /* Shared controls, overlays and the existing account portraits. */
+  --white: #fff;
+  --white-translucent: #fffc;
+  --border-hover: #bfc9c6;
+  --charcoal-hover: #323c39;
+  --neutral-ink: #485451;
+  --metric-good: #e4e9e5;
+  --metric-info: #e6e2ed;
+  --metric-warn: #f3e7d9;
+  --green-line: #285d4430;
+  --benefit-line: #d7eee7;
+  --benefit-bg: #e8f7f2;
+  --shadow-drawer: #17221f24;
+  --scrim: #17221f52;
+  --scrim-soft: #14241d42;
+  --identity-ink: #1d4233;
+  --veil: #17221f0a;
+  --portrait-1: #f8d5ab;
+  --portrait-2: #edaa7c;
+  --portrait-3: #225a47;
+  --portrait-4: #fff7e0;
+  --portrait-5: #ffe8ac;
+  --portrait-6: #c9c9ee;
+  --portrait-7: #f6b48b;
+  --portrait-8: #34364c;
+  --portrait-9: #ffffed;
+  --portrait-10: #362721;
+  --portrait-11: #b7e3ce;
+  --portrait-12: #dc9464;
+  --portrait-13: #455696;
+  --portrait-14: #efece6;
+  --portrait-15: #252c51;
+  --portrait-16: #2b2728;
+  --portrait-17: #372827;
+  --portrait-18: #89492b;
+  /* Existing chart palette and storefront illustration. */
+  --channel-mist: #c2cfd3;
+  --channel-leaf: #49725f;
+  --channel-clay: #d6a18c;
+  --channel-slate: #718a99;
+  --channel-plum: #8e819d;
+  --shop-shadow: #1c3f34;
+  --shop-wall: #faf9f1;
+  --shop-shade: #e4e3d2;
+  --shop-frame: #244f42;
+  --shop-window: #a5d9be;
+  --shop-glint: #d8f1dc;
+  --shop-handle: #f6e0b2;
+  --shop-canvas: #fff8eb;
+  --shop-awning: #3e8065;
+  --shop-trim: #184436;
+  --shop-pot: #cb8754;
+  --shop-leaf: #549865;
+}

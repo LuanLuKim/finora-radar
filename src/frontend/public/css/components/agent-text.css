@@ -1,0 +1,15 @@
+/* Only application-selected elements carry these styles. No agent HTML is used. */
+.ai-prose, .ai-list li, [data-verified-plan] :is(p,li) {
+  white-space:pre-line;
+  overflow-wrap:anywhere;
+  text-wrap:pretty;
+}
+.rb-sum { white-space:nowrap; font-weight:650; font-variant-numeric:tabular-nums; }
+.ai-list { margin:6px 0 0; padding-inline-start:1.25em; list-style:disc; line-height:1.5; }
+.ai-list li + li { margin-block-start:5px; }
+.ai-list li::marker { color:var(--pine); }
+.ai-list.ai-conflict li::marker, .rb-tradeoff b, .rb-tradeoff li::marker, .os-analysis.os-conflict summary { color:var(--red); }
+.ai-prose { margin-block:6px; line-height:1.55; }
+.os-analysis.os-agent summary { font-size:15px; line-height:1.35; }
+.os-analysis.os-agent .os-pre, .os-analysis .ai-list { font-size:14px; }
+.rb-main [data-plan-current] .rb-sum { font-weight:inherit; }

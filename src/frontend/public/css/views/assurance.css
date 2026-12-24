@@ -1,0 +1,48 @@
+.vnpt-assurance { display: grid; gap: 16px; padding: 24px; background: var(--paper); border-radius: var(--radius); }
+.vnpt-assurance h1 { margin: 0; font: 700 1.6rem/1.25 var(--display); }
+.vnpt-assurance h3 { margin: 20px 0 8px; font-size: 1.05rem; }
+.vnpt-assurance h4 { margin: 12px 0 6px; font-size: .95rem; }
+.vnpt-assurance h4 span { float: right; }
+.vnpt-assurance p { margin: 6px 0; }
+.vnpt-assurance header p, .vnpt-assurance .va-note, .vnpt-assurance small { color: var(--muted); }
+.vnpt-assurance ul { margin: 0; padding: 0; list-style: none; }
+.vnpt-assurance .va-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0; }
+.vnpt-assurance button { min-height: 40px; padding: 8px 14px; font: inherit; color: var(--ink); cursor: pointer; background: var(--surface); border: 1px solid var(--edge); border-radius: 10px; }
+.vnpt-assurance button:hover { border-color: var(--border-hover); }
+.vnpt-assurance button:focus-visible, .vnpt-assurance input:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.vnpt-assurance button:disabled { cursor: wait; opacity: .6; }
+.vnpt-assurance [aria-selected="true"], .vnpt-assurance .va-primary { color: var(--white); background: var(--pine); border-color: var(--pine); }
+.vnpt-assurance .va-bridge, .vnpt-assurance .va-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin: 12px 0; }
+.vnpt-assurance .va-bridge > div, .vnpt-assurance .va-facts > div { padding: 14px 16px; background: var(--surface); border-radius: 14px; }
+.vnpt-assurance .va-bridge span, .vnpt-assurance dt { display: block; color: var(--muted); font-size: .9rem; }
+.vnpt-assurance .va-bridge strong { font: 700 1.45rem/1.4 var(--display); }
+.vnpt-assurance .va-gap { background: var(--amber-bg) !important; }
+.vnpt-assurance dd { margin: 0; font-weight: 600; }
+.vnpt-assurance .va-line { display: flex; justify-content: space-between; gap: 12px; width: 100%; margin-bottom: 6px; text-align: left; }
+.vnpt-assurance .va-detail { padding: 4px 14px 12px; border-left: 3px solid var(--mint); }
+.vnpt-assurance .va-detail li { display: grid; grid-template-columns: 110px 1fr auto; gap: 4px 12px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.vnpt-assurance .va-detail small { grid-column: 1 / -1; overflow-wrap: anywhere; }
+.vnpt-assurance .va-incident { padding: 16px; margin-bottom: 12px; border: 1px solid var(--line); border-radius: 14px; }
+.vnpt-assurance .va-incident header { display: flex; justify-content: space-between; gap: 12px; }
+.vnpt-assurance .va-incident h3 { margin: 0; }
+.vnpt-assurance .va-plan, .vnpt-assurance .va-result { padding: 12px 16px; margin-top: 12px; overflow-x: auto; background: var(--surface); border-radius: 12px; }
+.vnpt-assurance .va-tag { display: inline-block; padding: 2px 9px; font-size: .82rem; font-weight: 600; background: var(--line); border-radius: 99px; }
+.vnpt-assurance .va-warn { color: var(--amber); background: var(--amber-bg); }
+.vnpt-assurance .va-danger { color: var(--red); background: var(--red-bg); }
+.vnpt-assurance .va-good { color: var(--green); background: var(--green-bg); }
+.vnpt-assurance .va-info { color: var(--sky); background: var(--sky-bg); }
+.vnpt-assurance p.va-warn, .vnpt-assurance div.va-danger { padding: 10px 14px; border-radius: 10px; }
+.vnpt-assurance .va-columns { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+.vnpt-assurance pre { padding: 14px; margin: 0; font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--surface); border-radius: 12px; }
+.vnpt-assurance .va-scan { display: block; width: 100%; margin-top: 8px; border: 1px solid var(--line); border-radius: 12px; }
+.vnpt-assurance form { display: grid; gap: 10px; }
+.vnpt-assurance label { display: grid; gap: 4px; font-weight: 500; }
+.vnpt-assurance .va-check { display: flex; align-items: center; }
+.vnpt-assurance input:not([type="checkbox"]) { min-height: 40px; padding: 6px 10px; font: inherit; border: 1px solid var(--edge); border-radius: 8px; }
+.vnpt-assurance table { width: 100%; border-collapse: collapse; }
+.vnpt-assurance th, .vnpt-assurance td { padding: 6px 10px; text-align: left; border-bottom: 1px solid var(--line); }
+@media (max-width: 720px) {
+  .vnpt-assurance { padding: 16px; }
+  .vnpt-assurance .va-columns { grid-template-columns: 1fr; }
+  .vnpt-assurance .va-detail li { grid-template-columns: 1fr auto; }
+}

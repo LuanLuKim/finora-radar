@@ -1,0 +1,9 @@
+.env
+.env.*
+!.env.example
+var/
+.venv/
+__pycache__/
+*.pyc
+*.sqlite*
+node_modules/

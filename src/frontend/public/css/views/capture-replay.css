@@ -1,0 +1,76 @@
+finora-capture { display: block; color: var(--muted); font-size: 13px; }
+finora-capture button {
+  min-height: 42px; padding: 4px 8px 4px 0; margin-top: 5px; border: 0;
+  background: transparent; color: var(--accent-ink); font-weight: 650;
+}
+finora-capture button:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
+finora-capture button[aria-busy=true] { cursor: progress; }
+finora-capture [role=status]:not(:empty) { display: block; }
+dialog.cr-player {
+  --inset: clamp(16px, 4vw, 26px);
+  inset: 0; margin: auto; padding: var(--inset); height: fit-content; width: min(560px, 100vw - 24px);
+  max-height: calc(100dvh - 24px); overscroll-behavior: contain; overflow: auto;
+  background: var(--paper); color: var(--ink); border: 0; border-radius: var(--radius);
+  box-shadow: var(--float); font-size: 14px; font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+dialog.cr-player[open] { display: block; animation: cr-in 210ms var(--ease) both; }
+.cr-player header, .cr-player footer, .cr-context { display: flex; align-items: center; gap: 8px; }
+.cr-player header, .cr-context { justify-content: space-between; }
+.cr-player h2 { font-size: 20px; text-wrap: balance; }
+.cr-player h2 > span { display: inline-block; font: 550 13px/1.55 'Be Vietnam Pro', sans-serif; color: var(--amber); letter-spacing: normal; }
+.cr-context { margin-block: 12px 8px; flex-wrap: wrap; color: var(--muted); }
+.cr-context b { color: var(--ink); }
+.cr-player ol { list-style: none; margin: 0; padding: 0; }
+.cr-player li {
+  position: relative; display: grid; align-items: center; grid-template-columns: 30px minmax(0,1fr) minmax(0,auto);
+  gap: 12px; padding-block: 14px; border-top: 1px solid var(--line);
+}
+.cr-marker {
+  display: grid; place-items: center; width: 30px; height: 30px; background: var(--green-bg);
+  border-radius: 50%; color: var(--pine); font-weight: 700;
+}
+.cr-current .cr-marker { background: var(--pine); color: var(--white); }
+.cr-player time { font-weight: 600; }
+.cr-player small { display: block; font-size: 12px; color: var(--muted); }
+.cr-player li strong { text-align: right; font-size: 16px; }
+.cr-player .cr-pending .cr-marker { background: var(--surface); color: var(--muted); }
+.cr-pending div, .cr-pending strong { visibility: hidden; }
+.cr-pending::after { position: absolute; left: 42px; content: 'Chờ phát'; color: var(--muted); }
+.cr-current div, .cr-current strong { animation: cr-in 200ms var(--ease) both; }
+.cr-result {
+  margin-top: 6px; padding: 16px; border-radius: 14px; min-height: 156px;
+  background: var(--surface); color: var(--neutral-ink);
+}
+.cr-result:not([data-state]) { display: grid; align-content: center; gap: 6px; text-align: center; }
+.cr-result[data-state=matched] { color: var(--green); background: var(--green-bg); }
+.cr-result[data-state=excess] { color: var(--red); background: var(--red-bg); }
+.cr-result h3 { font-size: 18px; }
+.cr-result dl { display: grid; grid-template-columns: 1fr 1fr; margin: 10px 0; gap: 10px; }
+.cr-result dd { margin: 0; font: 720 clamp(17px, 4vw, 23px)/1.4 var(--display); letter-spacing: -.02em; }
+.cr-result p, .cr-result dt, #cr-note { font-size: 13px; }
+#cr-note { margin: 14px 0 18px; color: var(--muted); }
+.cr-player button {
+  min-height: 44px; padding: 8px 15px; border-radius: 999px; border: 1px solid var(--edge);
+  background: transparent; color: var(--ink); font-weight: 600; touch-action: manipulation;
+}
+.cr-player button:hover:enabled { background: var(--surface); }
+.cr-player .cr-play { min-width: 112px; background: var(--charcoal); color: var(--white); border-color: transparent; }
+.cr-player .cr-play:hover:enabled { background: var(--charcoal-hover); }
+.cr-player .cr-back { margin-left: auto; }
+.cr-player .cr-x { border: 0; padding: 0; min-width: 44px; margin: -6px -8px -6px 0; }
+@keyframes cr-in { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+@media (max-width: 480px) {
+  .cr-player h2 > span { display: block; }
+  .cr-player .cr-separator { display: none; }
+  .cr-player li { grid-template-columns: 30px minmax(0, 1fr); gap: 2px 10px; }
+  .cr-player li strong { grid-column: 2; text-align: left; }
+  .cr-player li .cr-marker { grid-row: 1 / 3; }
+  .cr-result { padding: 12px; min-height: 162px; }
+  .cr-player footer { display: grid; grid-template-columns: 1fr 1fr; }
+  .cr-player .cr-back { grid-column: 1 / -1; margin-left: 0; }
+  .cr-player button { font-size: 13px; padding-inline: 8px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  dialog.cr-player[open], .cr-player::backdrop, .cr-current div, .cr-current strong { animation: none; }
+}

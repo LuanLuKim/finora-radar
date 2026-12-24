@@ -1,0 +1,82 @@
+@media (min-width: 761px) and (max-width: 1199px) {
+  .shell { --rail: 82px; --rail-inset: 12px; --bar: 80px; --page-gutter: 16px; }
+  .top-tools { gap: 8px; }
+  .top-tools .quick-search { width: 244px; }
+}
+@media (min-width: 761px) and (max-height: 684px) {
+  .shell { --bar: 68px; }
+  .sidebar { padding-bottom: 96px; }
+  .account { bottom: 6px; }
+}
+@media (min-width: 761px) and (max-height: 620px) {
+  .account-copy { display: none; }
+  .sidebar { padding-bottom: 62px; }
+}
+@media (min-width: 761px) and (max-height: 542px) {
+  .nav-quick, .nav-business button { display: none; }
+  .top-navigation { overflow-y: auto; scrollbar-width: none; }
+}
+@media (max-width: 960px) {
+  .top-tools .quick-search { width: 192px; padding-left: 14px; }
+  .quick-search kbd, .top-tools .screen-tool { display: none; }
+}
+@media (max-width: 900px) {
+  .case-grid { grid-template-columns: 1fr; }
+  .table-head, .case-row { grid-template-columns: minmax(130px, 2fr) minmax(85px, 1fr) minmax(102px, 1fr) 14px; }
+  .table-head > :nth-child(3), .case-row > :nth-child(3) { display: none; }
+  .page-head { align-items: start; }
+}
+@media (max-width: 760px) {
+  html { scroll-padding-block: 82px 100px; }
+  .shell { --rail: 0px; --page-gutter: clamp(12px, 3.2vw, 20px); --bar: 76px; }
+  .top-actions { gap: 10px; }
+  .welcome { font-size: 22px; }
+  .scope > span, [data-tip]::after, .sidebar [data-tip]::before { display: none; }
+  .account { display: flex; position: static; width: 40px; height: 40px; padding: 0; flex: none; }
+  .avatar { width: 100%; height: 100%; }
+  .account .identity-avatar { width: 100%; height: 100%; }
+  .top-tools { gap: 8px; }
+  .top-tools .tool { width: 40px; height: 40px; }
+  .top-tools .quick-search { width: 176px; padding-left: 12px; }
+  .quick-search .i { width: 32px; height: 32px; padding: 7px; }
+  .demo-flag { font-size: 10px; padding: 2px 5px; }
+  .sidebar { inset: auto 10px max(10px, env(safe-area-inset-bottom)); width: auto; height: auto; padding: 0; }
+  .nav-help, .brand, .nav-group.nav-quick, .nav-business button, .nav-main .nav-group + .nav-group::before { display: none; }
+  .top-navigation { flex-direction: row; gap: 2px; padding: 6px; background: var(--paper); border-radius: 30px; box-shadow: 0 4px 22px #24272025, 0 0 0 1px #171c1910; }
+  .nav-main, .nav-group, .nav-preferences { display: contents; }
+  .nav-link { flex: 1; flex-direction: column; justify-content: center; padding: 0; font-size: clamp(10px, 2.7vw, 12px); min-height: 54px; gap: 4px; }
+  .nav-link span { display: block; line-height: 1.28; }
+  .nav-link span[data-short] { font-size: 0; }
+  .nav-link span[data-short]::after { content: attr(data-short); font-size: clamp(10px, 2.7vw, 12px); }
+  .top-navigation.has-current::before { border-radius: 24px; transition: none; }
+  .content { padding-block: 7px calc(98px + env(safe-area-inset-bottom)); }
+  .page-head { margin-bottom: 13px; flex-wrap: wrap; }
+  .head-tools { justify-content: start; }
+  .toast { bottom: calc(93px + env(safe-area-inset-bottom)); }
+}
+@media (max-width: 625px) {
+  .quick-search span { display: none; }
+  .top-tools .quick-search { padding: 0; width: 40px; justify-content: center; background: var(--charcoal); }
+  .quick-search .i { background: none; width: 34px; height: 34px; }
+  .flow-card { padding-inline: 11px; }
+  .flow-layout { grid-template-columns: minmax(102px, .95fr) minmax(18px, .75fr) minmax(105px, 1fr); }
+  .flow-origin { padding-inline: 7px; }
+  .flow-origin strong { font-size: clamp(12px, 15cqw, 16px); }
+  .flow-target strong { font-size: 14px; }
+  .as-of { font-size: 12px; }
+  .row .row-copy strong { font-size: 13px; }
+  .case-row, .table-head { grid-template-columns: minmax(120px, 1.7fr) minmax(68px, 1fr) 92px 11px; gap: 5px; }
+  .case-row .pill { font-size: 12px; padding: 4px; }
+  .case-row .row-amount { font-size: 12px; }
+  .case-row .tone-icon { display: none; }
+  dialog { inset: auto 0 0; width: 100%; height: min(90%, 780px); border-radius: 16px 16px 0 0; border: 0; }
+  dialog[open] { animation-name: panel-up; }
+}
+@media (max-width: 360px) {
+  .owner-shell .nav-link, .owner-shell .nav-link span[data-short]::after { font-size:9px; }
+  .owner-shell .nav-link span[data-short] { font-size:0; }
+  .welcome { font-size: 19px; gap: 5px; }
+  .top-tools, .top-actions { gap: 6px; }
+  .top-tools .tool, .account { width: 36px; height: 36px; }
+  .demo-flag { font-size: 9px; letter-spacing: -.025em; }
+}

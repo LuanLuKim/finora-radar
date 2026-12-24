@@ -1,0 +1,22 @@
+.flow-card { padding: 14px; background: var(--paper); }
+.as-of { font-size: 12px; font-weight: 600; padding: 4px 7px; border: 1px solid var(--line); border-radius: 7px; background: var(--paper); color: var(--muted); white-space: nowrap; }
+.flow-layout { display: grid; grid-template-columns: minmax(119px, .92fr) minmax(35px, 1fr) minmax(145px, 1fr); min-height: 170px; margin-top: 3px; align-items: center; }
+.flow-origin { container-type: inline-size; min-width: 0; padding: 12px 9px; border: 1px solid var(--line); background: var(--surface); border-radius: 15px; }
+.flow-origin small, .flow-target small { display: block; color: var(--muted); font-size: 12px; }
+.flow-origin strong { font-size: clamp(14px, 15cqw, 20px); letter-spacing: -.055em; }
+.flow-origin .tone-icon { width: 25px; height: 25px; margin-bottom: 5px; color: var(--accent-ink); background: var(--green-bg); border-radius: 7px; }
+.flow-origin .i { width: 15px; height: 15px; }
+.flow-lines { width: 100%; height: 170px; overflow: visible; }
+.flow-lines path { fill: none; stroke: var(--branch); stroke-width: 4; stroke-linecap: round; opacity: .72; stroke-dasharray: 550; stroke-dashoffset: 0; transition: opacity 160ms, stroke-width 160ms; animation: trace 300ms var(--ease) both; }
+.flow-lines path:first-child { stroke-width: 10; }
+.flow-card[data-branch] .flow-lines path { opacity: .25; }
+.flow-card[data-branch=received] .flow-lines .received, .flow-card[data-branch=transit] .flow-lines .transit, .flow-card[data-branch=short] .flow-lines .short { opacity: 1; stroke-width: 10; }
+.flow-targets { display: grid; gap: 5px; }
+.flow-target { width: 100%; min-height: 48px; padding: 5px 8px 5px 10px; border: 1px solid var(--line); border-left: 3px solid var(--branch); border-radius: 13px; background: var(--paper); color: var(--ink); text-align: left; }
+.flow-target:hover, .flow-target:focus-visible { background: var(--surface); border-color: var(--branch); }
+.flow-target strong { font-size: 14px; font-weight: 750; }
+.flow-key { display: flex; min-height: 35px; align-items: center; gap: 6px; margin-top: 5px; color: var(--muted); font-size: 13px; border-top: 1px solid var(--line); padding-top: 8px; }
+.flow-key .i { width: 15px; height: 15px; color: var(--accent-ink); }
+.received { --branch: var(--mint); }.transit { --branch: var(--lilac); }.short { --branch: var(--apricot); }
+.summary-foot { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; padding-top: 11px; color: var(--muted); font-size: 13px; }
+.summary-foot .i { width: 15px; }

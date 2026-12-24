@@ -1,0 +1,10 @@
+THÔNG BÁO THAY ĐỔI ĐỊNH DẠNG MÃ THAM CHIẾU
+Văn bản mô phỏng do nhóm The Dreamer soạn cho mục đích thử nghiệm.
+
+Đối tác: P01
+Ngày gửi: 05/10/2026
+
+Từ ngày 01/10/2026, mã tham chiếu trên tệp quyết toán có thêm tiền tố "QR-" ở đầu.
+Thay đổi này áp dụng cho kênh VietQR.
+Không áp dụng cho giao dịch thẻ.
+Số tiền, phí và mã giao dịch của đối tác không thay đổi.

@@ -1,0 +1,37 @@
+/* Bảng tóm tắt khi rê chuột: một lớp phủ làm mờ nền (khoét lỗ quanh thẻ đang xem), bảng nổi phía trên */
+#peek-veil { position: fixed; inset: 0; z-index: 40; background: var(--veil); opacity: 0; pointer-events: none; transition: opacity 150ms ease-out; will-change: opacity; }
+#peek-veil.on { opacity: 1; }
+body.peek-on .peek-focus .row:not(.peek-active) { opacity: .5; }
+.row.peek-active { background: var(--green-bg); border-radius: 12px; box-shadow: inset 0 0 0 2px var(--mint); }
+.peek { position: fixed; z-index: 45; left: 0; top: 0; width: 400px; max-width: calc(100vw - 24px); max-height: calc(100vh - 24px); overflow-y: auto; padding: 20px; border-radius: 22px; background: var(--paper); box-shadow: 0 0 0 1px var(--line), var(--float); opacity: 0; visibility: hidden; transform: translateY(6px); transition: opacity 130ms ease-out, transform 130ms ease-out, visibility 130ms; pointer-events: none; scrollbar-width: thin; }
+.peek.on { opacity: 1; visibility: visible; transform: none; pointer-events: auto; }
+.peek-head { display: flex; align-items: flex-start; gap: 12px; }
+.peek-head .tone-icon { width: 42px; height: 42px; border-radius: 50%; }
+.peek-head strong { display: block; font-size: 16px; line-height: 1.35; }
+.peek-head small { display: block; margin-top: 2px; color: var(--muted); font-size: 13px; }
+.peek-amount { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 14px 0 4px; padding: 10px 14px; border-radius: 14px; background: var(--green-bg); }
+.peek-amount span { color: var(--accent-ink); font-size: 14px; font-weight: 650; }
+.peek-amount strong { font-size: 22px; font-weight: 650; letter-spacing: -.045em; }
+.peek-sec { margin-top: 14px; }
+.peek-sec h4 { margin: 0 0 6px; color: var(--muted); font-size: 13px; font-weight: 650; }
+.peek-text { color: var(--ink); font-size: 14px; line-height: 1.55; }
+.peek-order { font-size: 15px; font-weight: 650; line-height: 1.4; }
+.peek-trail { display: grid; gap: 0; margin: 10px 0 0; padding: 0; list-style: none; }
+.peek-trail li { position: relative; display: flex; gap: 12px; padding-bottom: 12px; }
+.peek-trail li:last-child { padding-bottom: 0; }
+.peek-trail li::before { content: ''; position: absolute; left: 11px; top: 26px; bottom: 2px; width: 2px; background: var(--line); }
+.peek-trail li:last-child::before { display: none; }
+.peek-trail b, .peek-trail small { display: block; }
+.peek-trail b { font-size: 14px; line-height: 1.35; }
+.peek-trail small { margin-top: 1px; color: var(--muted); font-size: 13px; line-height: 1.4; }
+.step-dot { position: relative; z-index: 1; display: grid; place-items: center; flex: none; width: 24px; height: 24px; border-radius: 50%; background: var(--surface); color: var(--muted); }
+.step-dot .i { width: 13px; height: 13px; stroke-width: 2.4; }
+.peek-trail .ok .step-dot { background: var(--green-bg); color: var(--green); }
+.peek-trail .bad .step-dot { background: var(--red-bg); color: var(--red); }
+.peek-trail .bad b { color: var(--red); }
+.peek-trail .wait .step-dot { background: var(--sky-bg); color: var(--sky); }
+.peek-stuck { display: flex; gap: 10px; margin-top: 14px; padding: 12px 14px; border-radius: 14px; background: var(--amber-bg); color: var(--amber); font-size: 14px; font-weight: 600; line-height: 1.5; }
+.peek-stuck .i { width: 18px; height: 18px; margin-top: 2px; color: var(--amber); }
+.peek-stuck.calm { background: var(--green-bg); color: var(--pine); }
+.peek-stuck.calm .i { color: var(--green); }
+.peek .btn.dark { margin-top: 16px; }

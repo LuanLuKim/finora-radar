@@ -1,0 +1,9 @@
+.ac-export { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ac-export-dialog.ac-dialog { width: min(94vw, 680px); }
+.ac-export-dialog p { line-height: 1.55; margin: 12px 0; }
+.ac-export-dialog iframe { display:block; width:100%; height:46vh; margin-top:12px; border:1px solid var(--line); background:white; }
+.ac-dossier .rv-side-head [data-cmd="export"] { white-space: nowrap; }
+@media (max-width: 560px) {
+  .ac-dossier .rv-side-head:has([data-cmd="export"]) { flex-wrap: wrap; }
+  .ac-dossier .rv-side-head:has([data-cmd="export"]) > div { flex: 1 1 100%; }
+}

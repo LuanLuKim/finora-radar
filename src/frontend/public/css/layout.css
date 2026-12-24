@@ -1,0 +1,174 @@
+/* The navigation and the account portrait share one axis, outside the page grid. */
+.shell {
+  --rail: 96px;
+  --rail-inset: 18px;
+  --bar: 88px;
+  --rail-height: min(100svh, 990px);
+  --page-gutter: clamp(18px, 1.75vw, 32px);
+  --max-page: 1580px;
+  min-height: 100svh;
+  padding-left: var(--rail);
+}
+.topbar { position: sticky; top: 0; z-index: 10; background: var(--bg); }
+.sidebar {
+  position: fixed; inset: 0 auto 0 var(--rail-inset);
+  width: calc(var(--rail) - 2 * var(--rail-inset));
+  display: flex; flex-direction: column; align-items: stretch;
+  height: var(--rail-height); padding-bottom: 100px;
+}
+.brand {
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+  flex: none; height: var(--bar); font: 780 25px/1 var(--display); letter-spacing: -.055em;
+}
+.brand img { flex: none; transition: rotate 450ms var(--ease); }
+.brand:hover img { rotate: 51.43deg; }
+.brand span, .nav-link span, .account-copy { display: none; }
+.top-navigation {
+  position: relative; isolation: isolate;
+  display: flex; flex-direction: column; gap: 10px; margin-block: auto;
+}
+.nav-main, .nav-preferences { padding: 7px; background: var(--paper); border-radius: 36px; box-shadow: var(--shadow); }
+.nav-main { display: flex; flex-direction: column; gap: 9px; }
+/* Positioned, so it paints above the pill backgrounds and below the links. */
+.top-navigation.has-current::before {
+  content: ""; position: absolute; top: 0; left: 0;
+  background: var(--charcoal); border-radius: 32px;
+  width: var(--active-width); height: var(--active-height);
+  transform: translate3d(var(--active-x), var(--active-y), 0);
+  transition: transform 245ms cubic-bezier(.26,.86,.23,1);
+}
+.nav-group { display: grid; gap: clamp(3px, 3svh - 22px, 6px); }
+.nav-main .nav-group + .nav-group::before { content: ""; width: 26px; height: 1px; margin: 0 auto 6px; background: var(--line); }
+.nav-link { z-index: 1; }
+.tool {
+  position: relative; display: inline-flex; justify-content: center; align-items: center; gap: 10px;
+  flex: none; width: 44px; height: 44px; padding: 0; background: transparent;
+  border: 0; border-radius: 50%; color: var(--ink);
+}
+.tool:hover { background: #f0f2ee; }
+.nav-link { width: 100%; height: clamp(32px, 10svh - 34px, 42px); border-radius: 32px; font-weight: 500; font-size: 14px; }
+.nav-link .i { width: 20px; height: 20px; }
+.nav-link[aria-current] { color: white; background: transparent; }
+.nav-link[aria-current]:is([href="#overview"],[href="#owner"]) rect { fill: currentColor; stroke-width: .7; }
+
+.top-actions, .top-tools, .account, .inline, .head-tools, .scope, .welcome { display: flex; align-items: center; gap: 9px; }
+.top-actions, .content { min-width: 0; max-width: var(--max-page); margin-inline: auto; padding-inline: var(--page-gutter); }
+.top-actions { height: var(--bar); gap: 16px; }
+.workspace-label { min-width: 0; }
+.welcome { font: 710 clamp(26px, 2.15vw, 32px)/1.26 var(--display); letter-spacing: -.036em; white-space: nowrap; }
+.scope { margin-top: 1px; gap: 6px; font-size: 13px; line-height: 1.42; }
+.scope > span { display: flex; align-items: center; gap: 10px; color: #535853; white-space: nowrap; }
+.scope > span:not(:last-child)::after { content: ''; width: 3px; height: 3px; border-radius: 50%; background: #888c87; }
+.demo-flag { padding: 4px 8px; border-radius: 8px; color: #46534e; background: #ffffffbf; font: 500 11px/1.45 'Be Vietnam Pro',sans-serif; letter-spacing: 0; }
+.top-tools { margin-left: auto; gap: 12px; }
+.top-tools .tool { background: var(--paper); height: 48px; width: 48px; box-shadow: var(--shadow); }
+.top-tools .tool:hover { color: var(--pine); box-shadow: 0 3px 12px #21251f13; }
+.top-tools .i { width: 21px; height: 21px; }
+.top-tools .quick-search { justify-content: space-between; padding: 5px 5px 5px 20px; width: clamp(280px, 27vw, 410px); border-radius: 32px; font-size: 13px; color: var(--muted); }
+.quick-search kbd, .guide kbd { padding: 3px 6px; border: 1px solid var(--line); border-radius: 7px; background: var(--surface); font: 500 11px 'Be Vietnam Pro',sans-serif; color: var(--muted); }
+.quick-search kbd { margin-left: auto; }
+.quick-search .i { width: 38px; height: 38px; padding: 9px; border-radius: 50%; background: var(--charcoal); color: white; transition: background 180ms; }
+.quick-search:hover .i { background: var(--pine); }
+.account { border: none; border-radius: 20px; background: none; }
+@media (min-width: 761px) {
+  .account {
+    position: fixed; left: 2px; bottom: 10px; width: calc(var(--rail) - 4px); padding: 4px 2px;
+    flex-direction: column; gap: 4px; text-align: center;
+  }
+  .account-copy { display: block; }
+}
+.avatar { overflow: hidden; display: grid; place-items: center; width: 44px; height: 44px; flex: none; border-radius: 50%; background: var(--green-bg); color: var(--pine); font-weight: 600; box-shadow: 0 0 0 2px white; transition: box-shadow 180ms; }
+.account:hover .avatar { box-shadow: 0 0 0 2px var(--pine); }
+.account strong, .account small { display: block; line-height: 1.45; }
+.account strong { font-size: 12px; font-weight: 600; }
+.account small { color: var(--muted); font-size: 11px; }
+[data-tip]::after {
+  content: attr(data-tip); position: absolute; z-index: 3; width: max-content; left: calc(100% + 14px); top: 50%;
+  transform: translateY(-50%); padding: 7px 11px; font: 500 12px/1.45 'Be Vietnam Pro',sans-serif;
+  border-radius: 10px; background: var(--charcoal); color: var(--paper); box-shadow: var(--shadow);
+  pointer-events: none; opacity: 0; visibility: hidden;
+}
+.sidebar [data-tip]::before {
+  content: ""; position: absolute; z-index: 3; left: calc(100% + 9px); top: 50%; translate: 0 -50%;
+  border: 5px solid transparent; border-left: 0; border-right-color: var(--charcoal);
+  pointer-events: none; opacity: 0; visibility: hidden;
+}
+.top-tools [data-tip]::after { left: auto; right: 0; top: calc(100% + 8px); transform: none; }
+@media (hover: hover) {
+  [data-tip]:is(:hover,:focus-visible)::after, .sidebar [data-tip]:is(:hover,:focus-visible)::before { opacity: 1; visibility: visible; transition: opacity 115ms 155ms; }
+}
+
+.content { padding-block: 10px 42px; outline: none; }
+.page-head { display: flex; justify-content: space-between; align-items: center; gap: 15px; margin-bottom: 19px; }
+.page-head p { color: var(--muted); margin-top: 5px; font-size: 13px; }
+.head-tools { flex-wrap: wrap; justify-content: end; }
+.loading-page {
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+  min-height: 42svh; font-size: 14px; color: var(--muted); animation: page-in 130ms 120ms backwards;
+}
+.loading-page::before {
+  content: ''; width: 24px; height: 24px; background: url("../assets/finora-seal.svg") no-repeat center;
+  animation: loading-mark 2.4s linear infinite;
+}
+@keyframes loading-mark { to { transform: rotate(1turn); } }
+.top-navigation:empty { display: none; }
+
+dialog.guide {
+  margin: auto; inset: 0; padding: 22px; width: min(490px, 95vw); height: fit-content; max-height: 90svh;
+  background: var(--paper); color: var(--ink); border: none; border-radius: 26px; box-shadow: var(--float);
+}
+.guide[open] { animation: reveal 190ms var(--ease); }
+@supports (transition-behavior: allow-discrete) {
+  /* Native close still releases focus immediately. Only the closing frame lingers. */
+  dialog:not([open]) {
+    pointer-events: none;
+    opacity: 0; translate: 0 7px;
+    transition: opacity 125ms ease-out, translate 140ms ease-out, display 140ms allow-discrete, overlay 140ms allow-discrete;
+  }
+  dialog:not([open])::backdrop {
+    opacity: 0; pointer-events: none;
+    transition: opacity 130ms, display 140ms allow-discrete, overlay 140ms allow-discrete;
+  }
+  @media (min-width: 761px) {
+    #drawer:not([open], .identity-dialog), .ow-tool-dialog:not([open]):is([data-panel="orders"],[data-panel="history"]) { translate: 24px 0; }
+  }
+}
+.guide form, .guide footer, .guide a { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.guide h2 { font-size: 22px; }
+.guide form button { background: var(--surface); }
+.guide-routes { margin-block: 12px 16px; }
+.guide a { padding: 11px 6px; font-size: 14px; border-radius: 12px; }
+.guide a:hover { background: var(--surface); }
+.guide a span { flex: 1; }
+.guide a small { display: block; color: var(--muted); margin-top: 3px; font-size: 13px; }
+.guide a .i:first-child { padding: 9px; width: 38px; height: 38px; border-radius: 50%; color: var(--pine); background: var(--green-bg); }
+.guide footer { flex-wrap: wrap; border-top: 1px solid var(--line); padding-top: 18px; font-size: 12px; }
+
+/* Route entrances are grouped by reading order. Tables and filters move as a unit. */
+.route-enter > :is(.ow-head, .page-head, .overview-head),
+.route-enter [data-accountant] > .ac-heading { animation: arrive 215ms var(--ease); }
+.route-enter > :is(.op-balance, .fu, .ip-page, .profile-layout, [data-adviser], .ow-split, .ow-consent),
+.route-enter > .bento > .hero-cash,
+.route-enter [data-accountant] .rv-kpis {
+  --travel: 13px;
+  animation: arrive 255ms 18ms var(--ease) backwards;
+}
+.route-enter > :is(.op-charts, .op-overview, .ow-comparison, .ow-work, #oo-base),
+.route-enter > .bento > .card,
+.route-enter [data-accountant] .rv-layout {
+  --travel: 10px;
+  animation: arrive 248ms 54ms var(--ease) backwards;
+}
+.detail-enter { animation: reveal 175ms var(--ease); }
+.period-change :is(.metric-value, .ow-discrepancies), .payment-rows { animation: page-in 160ms ease-out; }
+@keyframes arrive { from { opacity: .18; transform: translateY(var(--travel, 7px)); } }
+@keyframes reveal { from { opacity: .25; transform: translateY(6px); } }
+@keyframes grow { from { transform: scaleY(0); } }
+@media (prefers-reduced-motion: no-preference) {
+  .brand img { animation: seal-open 410ms var(--ease); }
+  @keyframes seal-open { from { transform: rotate(-51.43deg) scale(.82); opacity: .5; } }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after, dialog::backdrop { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}
+.welcome > span { min-width:0; overflow:hidden; text-overflow:ellipsis; }

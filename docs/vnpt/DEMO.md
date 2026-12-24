@@ -1,0 +1,44 @@
+# Chạy demo Finora Radar
+
+Dữ liệu tự sinh. Cần Python 3.12, Node 24.
+
+**Cài một lần** (thêm OCR tiếng Việt mã nguồn mở):
+
+```bash
+cd finora-radar
+uv venv .venv --python 3.12
+uv pip install --python .venv/bin/python '.[ocr,test,security]'
+.venv/bin/python -B scripts/setup_policy_ocr.py --download
+```
+
+**Chạy:**
+
+```bash
+bash scripts/vnpt/run.sh
+```
+
+Mở địa chỉ script in ra, thường là `http://127.0.0.1:18080/?shop=MCH-951&vnpt=1#assurance`, chọn **Nguyễn Thu Mai**.
+Cổng bận thì script tự chọn cổng kế tiếp. Nếu chạy trên máy chủ từ xa, chuyển tiếp cổng web trong VS Code (tab Ports).
+
+## Kịch bản 3–4 phút
+
+1. **Dòng tiền:** 500 → 470 triệu, năm thành phần của 30 triệu. Mở "Chưa đủ bằng chứng".
+2. **Khoản cần xử lý:** lập hồ sơ cho khoản 6 triệu, xem hồ sơ để thấy mô phỏng 476 triệu. Bấm "Cần xem gì tiếp?", mở
+   chứng từ, bấm "Hỏi AI về chứng từ đã mở".
+3. **Thử thay đổi luật:** đọc thông báo bằng OCR, so với ảnh gốc, chọn "Thử luật rộng hơn". Luật qua được lịch sử nhưng bị
+   phản ví dụ chặn.
+4. Bỏ chọn, chạy lại: cần người duyệt. Quay về Dòng tiền, báo cáo gốc vẫn 470 triệu.
+
+## Tùy chọn
+
+| Muốn | Thêm trước lệnh chạy |
+|---|---|
+| Làm lại từ đầu | `FINORA_DB_PATH=var/ten-moi.sqlite` |
+| Đổi cổng web | `FINORA_WEB_PORT=9000` |
+| Tắt AI | `FINORA_AI_MODE=off` |
+| Không dùng OCR | `FINORA_VNPT_OCR=fixture` |
+
+AI đọc `AGENT_API_URL`, `AGENT_API_KEY`, `AGENT_MODEL` trong `.env`. Không có AI thì web vẫn chạy đủ, trừ phần gợi ý.
+
+**Chạy test:** `.venv/bin/python -B -m pytest -q tests/backend` và `node --test tests/frontend/*.test.mjs`. **Đo OCR:** `python -B -m scripts.vnpt.ocr_bench`.
+Chưa chạy thử trên Windows.

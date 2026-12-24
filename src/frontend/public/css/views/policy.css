@@ -1,0 +1,99 @@
+/* Hợp đồng trong hồ sơ và phụ lục trong Hộp duyệt. */
+.pc-panel, .pc-inbox, .pc-warning { font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; }
+.ac-dossier .ac-scroll .ac-tabs:has([data-id=policy]) { box-shadow: 0 -4px 0 2px var(--paper); }
+.pc-panel, .pc-steps, .pc-grid, .pc-record { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); align-items: start; }
+.pc-panel [data-policy-status]:empty { display: none; }
+.pc-panel small, .pc-record small { display: block; font-size: 12px; color: var(--muted); }
+.pc-panel ul { padding-left: 19px; margin: 4px 0 8px; }
+.pc-panel h3 { font-size: 15px; margin-bottom: 5px; }
+.pc-line, .pc-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 8px; }
+.pc-line { justify-content: space-between; }
+.pc-panel .pc-line h3 { margin: 0; }
+.pc-tools .ac-btn { border-radius: 22px; min-height: 38px; padding-inline: 12px; }
+.pc-tools [data-policy-action=add] { color: var(--accent-ink); background: var(--green-bg); border-color: transparent; }
+.pc-tools .ac-btn.pc-reload { color: var(--accent-ink); background: transparent; border: 0; margin-left: auto; }
+.pc-path, .pc-warning { border-radius: 14px; padding: 14px; }
+.pc-path { background: var(--surface); }
+.pc-warning { background: var(--amber-bg); color: var(--amber); }
+.pc-gap { color: var(--amber); }
+.pc-path p, .pc-warning p, .pc-claim p, .pc-claim .pc-gap { margin: 5px 0; }
+.pc-source, .pc-change, .pc-contract { padding-block: 7px; }
+.pc-source { border-left: 2px solid var(--mint); padding: 5px 10px; margin: 5px 0; }
+.pc-claim { padding-block: 11px 6px; }
+.pc-claim + .pc-claim, .pc-change + .pc-change, .pc-contract + .pc-contract, .pc-amendment { border-top: 1px solid var(--line); }
+.pc-panel summary, .pc-inbox summary { color: var(--accent-ink); font-weight: 600; padding-block: 7px; }
+.pc-panel summary:hover, .pc-inbox summary:hover { text-decoration: underline; }
+.pc-state { display: inline-flex; align-items: center; padding: 3px 9px; border-radius: 14px; font-weight: 500; font-size: 12px; color: var(--amber); background: var(--amber-bg); }
+.pc-state:is([data-status=resolved],[data-status=approved]) { color: var(--green); background: var(--green-bg); }
+.pc-state:is([data-status=conflict],[data-status=rejected]) { background: var(--red-bg); color: var(--red); }
+.pc-state[data-status=retired] { background: var(--surface); color: var(--muted); }
+.pc-facts { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 13px; margin: 0; }
+.pc-facts dd { margin: 0; }
+.pc-facts dt { color: var(--muted); }
+.pc-path .pc-facts { margin: 10px 0 1px; }
+.pc-record { gap: 9px; padding: 8px 0 14px; }
+.pc-record blockquote { margin: 0; padding: 11px 14px; background: var(--surface); border-radius: 0 10px 10px 0; border-inline-start: 3px solid var(--pine); }
+.pc-amendment .pc-state { margin-left: 6px; }
+.pc-inbox .pc-amendment summary { padding-block: 12px; }
+.pc-inbox .pc-history { margin-top: 6px; }
+.pc-inbox .ow-actions { justify-content: end; }
+.pc-inbox .pc-record { max-width: 880px; font-size: 14px; }
+.pc-preview:not(.pc-warning) { border-radius: 14px; padding: 14px; background: var(--green-bg); color: var(--green); }
+.pc-inbox .pc-preview :is(p, small, ul) { font-size: 13px; color: inherit; margin: 4px 0; }
+.pc-inbox .pc-preview ul { padding-left: 20px; }
+.ow-dialog p { overflow-wrap: anywhere; }
+.ac-dialog.pc-dialog { width: min(580px, calc(100vw - 26px)); }
+.ac-dialog.pc-dialog .pc-form select { display: flex; }
+.pc-dialog .pc-form input, .pc-dialog .pc-form textarea { font-weight: 400; }
+@media (min-height: 540px) {
+  .pc-dialog > form { display: grid; grid-template-rows: auto minmax(0,1fr) auto auto; max-height: calc(90svh - 46px); }
+  .pc-dialog .pc-form { overflow: auto; scrollbar-width: thin; padding-inline: 7px; margin-inline: -7px; scroll-padding-block: 24px; }
+  .pc-dialog .ac-dialog-actions { margin-top: 4px; padding-top: 12px; border-top: 1px solid var(--line); }
+}
+.pc-dialog .pc-form .pc-pair { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 8px; }
+.pc-dialog .pc-pair label { margin-block: 0; }
+.pc-dialog .ac-feedback { color: var(--red); font-size: 13px; }
+.pc-dialog textarea { resize: vertical; }
+.pc-import { margin: 12px 0; padding: 12px 14px; background: var(--surface); border-radius: 12px; overflow-wrap: anywhere; }
+.pc-import summary { cursor: pointer; color: var(--accent-ink); font-weight: 600; }
+.pc-import [data-result]:not(:empty) { margin-top: 10px; font-size: 13px; line-height: 1.6; }
+.pc-import .pc-source { background: var(--paper); padding: 12px; margin: 10px 0; }
+.pc-dialog [data-workflow] { border: 0; margin: 0; padding: 0; min-width: 0; }
+.pc-dialog [hidden] { display: none !important; }
+.pc-reference { background: var(--surface); border-radius: 10px; padding: 12px; margin-block: 10px; overflow-wrap: anywhere; }
+.pc-reference .pc-facts { margin-block-start: 9px; }
+.pc-import [data-feedback] { color: var(--red); }
+.pc-import ul { padding-inline-start: 18px; color: var(--amber); }
+.pc-import [data-document] { max-width: 100%; padding: 6px; height: auto; }
+.pc-dialog [data-proof]:not([hidden]) { padding: 8px 12px; background: var(--green-bg); border-radius: 10px; }
+.pc-dialog .pc-form [readonly] { background: var(--surface); }
+.pc-dialog .pc-form p:first-child strong { color: var(--ink); }
+.pc-dialog .pc-form h3 { border-top: 1px solid var(--line); padding-top: 14px; }
+@container (min-width: 850px) {
+  [data-accountant].os-expanded .ac-scroll #ac-panel-policy { max-width: 1040px; }
+  .pc-grid { grid-template-columns: minmax(0, .9fr) minmax(0, 1.2fr); gap: 26px; }
+}
+/* Thu gọn nút chuyển hồ sơ, giữ cả sáu mục trên hai hàng. */
+@container (max-width: 650px) {
+  .ac-dossier .ac-scroll .ac-tabs:has([data-id=policy]) { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)) auto; }
+  .ac-dossier .ac-scroll .ac-tabs:has([data-id=policy]) .ac-next:not([hidden]) { grid-column: -2; grid-row: 1 / 3; width: 31px; min-width: 0; padding: 0; justify-content: center; }
+  .ac-dossier .ac-scroll .ac-tabs .ac-next:not([hidden]) span { display: none; }
+  .ac-dossier .ac-scroll .ac-tabs .ac-next:not([hidden]) .i { display: inline; }
+  .ac-dossier .ac-scroll .ac-tabs:has([data-id=policy]):not(:has([data-id=finance])) { grid-template-columns: repeat(2,minmax(0,1fr)) auto; }
+  .ac-dossier .ac-scroll .ac-tabs:has([data-id=policy]):has(.ac-next[hidden]) { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .ac-dossier .ac-scroll .ac-tabs:has([data-id=policy]):not(:has([data-id=finance])):has(.ac-next[hidden]) { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@container (max-width: 410px) {
+  .pc-tools .ac-btn { font-size: 12px; padding-inline: 9px; }
+  .pc-panel .pc-tools .ac-btn.pc-reload { margin-left: 0; }
+  .pc-tools .ac-btn .i { display: none; }
+  .ac-dossier .ac-scroll .ac-tabs:has([data-id=policy]) button { white-space: normal; padding-inline: 2px; }
+}
+@media (max-width: 490px) {
+  .pc-dialog .pc-form .pc-pair { grid-template-columns: minmax(0,1fr); }
+  .pc-dialog .pc-form :is(input, select, textarea) { font-size: 16px; min-width: 0; }
+  .pc-inbox .pc-facts { grid-template-columns: minmax(0, 1fr); gap: 1px; }
+  .pc-reference .pc-facts { grid-template-columns: minmax(0, 1fr); gap: 1px; }
+  .pc-inbox .pc-facts dd { margin-bottom: 5px; }
+  .pc-inbox .ow-actions .ow-btn { flex: 1 1 auto; }
+}

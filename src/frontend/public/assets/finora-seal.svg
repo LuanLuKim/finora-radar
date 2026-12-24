@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Finora</title>
+  <defs><path id="blade" d="M-1-7C-5-9-12-20-10-27Q-9-30-2-31Q-5-19 1-7Z"/></defs>
+  <g transform="translate(32 32)">
+    <use href="#blade" transform="rotate(0)" fill="#174e3e"/>
+    <use href="#blade" transform="rotate(25.71)" fill="#174e3e"/>
+    <use href="#blade" transform="rotate(51.43)" fill="#1e5b49"/>
+    <use href="#blade" transform="rotate(77.14)" fill="#296e54"/>
+    <use href="#blade" transform="rotate(102.86)" fill="#35805f"/>
+    <use href="#blade" transform="rotate(128.57)" fill="#47966d"/>
+    <use href="#blade" transform="rotate(154.29)" fill="#5eaa7c"/>
+    <use href="#blade" transform="rotate(180)" fill="#75bd8d"/>
+    <use href="#blade" transform="rotate(205.71)" fill="#75bd8d"/>
+    <use href="#blade" transform="rotate(231.43)" fill="#53a679"/>
+    <use href="#blade" transform="rotate(257.14)" fill="#398d69"/>
+    <use href="#blade" transform="rotate(282.86)" fill="#2b795b"/>
+    <use href="#blade" transform="rotate(308.57)" fill="#1c624a"/>
+    <use href="#blade" transform="rotate(334.29)" fill="#134335"/>
+  </g>
+</svg>
