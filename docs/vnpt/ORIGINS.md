@@ -10,7 +10,10 @@
 | Đọc ảnh thông báo | Tesseract và mô hình `vie` của tessdata_fast (Apache-2.0), tesserocr (MIT) | Chạy trên máy, thay cho VNPT SmartReader |
 | Gemma `gemma-4-26b` | Máy chủ của trường UIT | Mô hình Gemma 4 theo Apache-2.0. Gợi ý tham khảo, tắt được |
 
-Chín khiếu nại, ảnh biên nhận mẫu và 300 ca lịch sử của phần điều tra (`datasets/vnpt/mei-*.json`, `bien-nhan-*`) do `scripts/vnpt/mei_world.py` tự sinh, không có dữ liệu người thật.
+Mười sáu khiếu nại, ảnh biên nhận mẫu và 300 ca lịch sử của phần điều tra (`datasets/vnpt/mei-*.json`, `bien-nhan-*`) do `scripts/vnpt/mei_world.py` tự sinh, không có dữ liệu người thật.
+
+`datasets/vnpt/policy-passages.json`: Điều 6 Thông tư 15/2024/TT-NHNN, cắt nguyên văn từ [bản hợp nhất 75/VBHN-NHNN](https://datafiles.chinhphu.vn/cpp/files/vbpq/2026/7/75-vbhn-nhnn.signed.pdf) trên cổng Chính phủ, lấy ngày 24/12/2026, bỏ số trang và chú thích cuối trang. Bốn thông báo đối tác trong cùng tệp là mô phỏng.
+Lịch nghỉ 24/11/2026, 01/01/2027 và 04–10/02/2027 lấy từ báo chí đưa tin thông báo của Bộ Nội vụ, cần đối chiếu văn bản gốc.
 
 `BTC_PROFILE` trong code là tên định dạng 18 bảng còn lại từ dự án cũ, không phải dữ liệu.
 Dữ liệu mở: [Online Retail II](https://doi.org/10.24432/C5CG6D), Daqing Chen, UCI Machine Learning Repository, CC BY 4.0. Chỉ lấy tổng tiền và

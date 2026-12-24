@@ -22,7 +22,7 @@ Cổng bận thì script tự chọn cổng kế tiếp. Nếu chạy trên máy
 
 ## Kịch bản chính, khoảng 4 phút: điều tra khiếu nại
 
-Chín khiếu nại đều là hai thông báo trừ 500.000 đồng cách nhau 3 giây.
+Mười sáu khiếu nại đều là hai thông báo trừ 500.000 đồng cách nhau 3 giây.
 
 1. **KN-01, KN-02, KN-03:** bấm "Điều tra giao dịch". Bề ngoài giống nhau, kết quả lần lượt là thông báo lặp, thu trùng, hai khoản khác nhau.
 2. **KN-05:** Finora giữ mở, nói cần bảng phân bổ đúng kỳ và ai có. Bấm "Nhận chứng từ bổ sung": ra thu trùng, lịch sử vẫn còn lần đầu.
@@ -33,6 +33,9 @@ Chín khiếu nại đều là hai thông báo trừ 500.000 đồng cách nhau 
 5. **Xác minh:** ở KN-08, đăng nhập Phạm Minh Khoa, mở "Chuyển hồ sơ và xác minh", nhập kết quả và số văn bản. Mở "Bảng chấm" để thấy AI và chuyên viên được chấm riêng.
 6. **KN-09:** thông báo ghi mã giao dịch mà sổ không có, Finora giữ mở và nêu nguồn cần đối chiếu.
 7. **Khiếu nại của bạn:** bấm "Lập khiếu nại mới", nạp tệp theo tệp mẫu, rồi điều tra. Ở KN-05 có ảnh biên nhận mẫu để thử OCR.
+8. **Nguyên nhân chung:** điều tra lần lượt KN-10, KN-11, KN-12. Từ ca thứ ba, Finora không đọc lại nguồn mà hai ca trước vừa thấy hỏng. Mở "Nguyên nhân chung", bấm "Tải một yêu cầu chung".
+9. **Ngăn lỗi lặp lại:** điều tra KN-14, KN-15, KN-16, cả ba giữ mở vì đối tác thêm `VQ-` vào mã. Nhập ngày 01/11/2026 và số văn bản, chọn "Mọi đối tác": bị chặn kèm ví dụ.
+   Chọn lại "Đúng phạm vi": đạt. Đăng nhập Khoa để duyệt, điều tra lại ba ca thì đều có kết luận.
 
 Muốn diễn lại từ đầu thì chạy với `FINORA_DB_PATH` mới.
 

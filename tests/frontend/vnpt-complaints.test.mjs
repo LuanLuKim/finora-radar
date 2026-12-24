@@ -128,3 +128,68 @@ test('scores keep AI, person and verified outcome apart', async () => {
   assert.match(node.innerHTML, /AI và người cùng sai<\/dt><dd>1.*Chưa tính được.*KN-08.*Thu trùng.*Hai khoản khác nhau/s);
   assert.match(node.innerHTML, /2 ca đã điều tra nhưng chưa xác minh/);
 });
+
+const passage = extra => ({ passage_id: 'P', title: 'Thông tư 15/2024', where: 'Điều 6 khoản 3 điểm c', text: 'không quá 30 ngày <b>làm việc</b>', synthetic: false, source_url: 'https://example.vn/a.pdf', ...extra });
+const deadline = clock => ({ clock: { status: 'ON_TIME', received: '2026-11-19', today: '2026-12-02', due: '2027-01-04', days_left: 22, agree_by: null, calendar: 'Lịch công chức.', ...clock },
+  clause: passage(), notices: [], reviewed: false });
+const withPolicy = policy => (path, options) => path.includes('/policy?q=') ? { query: 'phân bổ', passages: [passage({ where: 'Mục 1', synthetic: true, source_url: 'javascript:alert(1)' })] } :
+  path.endsWith('/cases/KN-01') ? { case_id: 'KN-01', complaint, runs: [], feedback: [], policy } : undefined;
+
+test('a complaint shows its deadline, the clause and that nobody approved it yet', async () => {
+  const { view, node } = await open({ reply: withPolicy(deadline()) });
+  await view.act('mei:open:KN-01');
+  assert.match(node.innerHTML, /Còn 22 ngày làm việc.*04\/01\/2027.*Điều 6 khoản 3 điểm c.*chưa được bộ phận pháp chế duyệt/s);
+  assert.ok(node.innerHTML.includes('30 ngày &lt;b&gt;làm việc'));
+});
+
+test('without a holiday calendar no date is shown', async () => {
+  const { view, node } = await open({ reply: withPolicy(deadline({ status: 'NO_CALENDAR', due: null, days_left: null })) });
+  await view.act('mei:open:KN-01');
+  assert.match(node.innerHTML, /Chưa tính được hạn.*không đoán hạn/s);
+  assert.doesNotMatch(node.innerHTML, /Hạn xử lý: /);
+});
+
+test('an overdue complaint names the next deadline', async () => {
+  const { view, node } = await open({ reply: withPolicy(deadline({ status: 'OVERDUE', days_left: -3, agree_by: '2027-01-25' })) });
+  await view.act('mei:open:KN-01');
+  assert.match(node.innerHTML, /Quá hạn 3 ngày làm việc.*25\/01\/2027/s);
+});
+
+test('a search shows labelled passages and never links to a script', async () => {
+  const { view, node, calls } = await open({ reply: withPolicy(deadline()) });
+  await view.act('mei:open:KN-01');
+  await view.submit({ dataset: { vaForm: 'mei-policy' }, values: { q: 'phân bổ & kỳ' } });
+  assert.ok(calls.at(-1).path.endsWith(`/policy?q=${encodeURIComponent('phân bổ & kỳ')}`));
+  assert.match(node.innerHTML, /Mục 1.*Mô phỏng/s);
+  assert.ok(!node.innerHTML.includes('javascript:'));
+});
+
+const shared = { rule_scopes: { exact: 'Đúng phạm vi', any_partner: 'Mọi đối tác' },
+  groups: [{ partner_id: 'P04', period: '2026-11', source: 'ALLOCATION', title: 'Bảng phân bổ', provider: 'Đối soát', cases: ['KN-10', 'KN-11'], open: ['KN-10', 'KN-11'], saved: 2 }],
+  patterns: [{ partner_id: 'P05', channel: 'VI', prefix: 'VQ-', cases: ['KN-14', 'KN-15', 'KN-16'], first_seen: '2026-11-18', sample: { notice: 'VQ-<i>1', ledger: '1' } }],
+  rules: [{ rule_id: 'LG-1', partner_id: 'P05', prefix: 'VQ-', scope: 'any_partner', status: 'BLOCKED', reason: 'Có lỗi.', reference: 'CV', effective_from: '2026-11-01', from_cases: [], trial: null,
+    attack: { cases: 1, violation: { expected: 'VQ-9', actual: '9' }, input_rows: [{ side: 'partner', partner_id: 'KHAC', day: '2026-11-01', code: 'VQ-9' }] } }] };
+const together = path => path.endsWith('/mei') ? list(shared) : path.includes('/groups/request') ? { file_name: 'a.txt', text: 'x' } : undefined;
+
+test('shared causes offer one request and show why a rule is blocked', async () => {
+  const { node } = await open({ reply: together });
+  assert.match(node.innerHTML, /Nguyên nhân chung \(2\).*2 ca đang chờ.*Tải một yêu cầu chung.*đổi cách ghi mã.*Bị chặn.*VQ-9/s);
+  assert.ok(node.innerHTML.includes('VQ-&lt;i&gt;1'));
+  assert.doesNotMatch(node.innerHTML, /rule-activate/);
+});
+
+test('a proposed rule carries what the partner confirmed', async () => {
+  const { view, calls } = await open({ reply: together });
+  await view.submit({ dataset: { vaForm: 'mei-rule:P05|VI|VQ-' }, values: { effective_from: '2026-11-01', reference: 'CV-05', scope: 'exact' } });
+  const { payload } = calls.find(c => c.path.endsWith('/mei/rules')).options;
+  assert.deepEqual([payload.partner_id, payload.channel, payload.prefix, payload.effective_from, payload.scope], ['P05', 'VI', 'VQ-', '2026-11-01', 'exact']);
+});
+
+test('a source skipped because of other cases can be read again', async () => {
+  const { view, node, calls } = await open({ run: answer({}, { skipped: [{ source: 'LEDGER', title: 'Sổ giao dịch', cost: 2, from_cases: ['KN-10', 'KN-11'] }], rewritten: [] }) });
+  await view.act('mei:open:KN-01');
+  await view.act('mei:run:KN-01');
+  assert.match(node.innerHTML, /Không đọc lại Sổ giao dịch: KN-10, KN-11/);
+  await view.act('mei:reread:KN-01');
+  assert.equal(calls.filter(c => c.path.endsWith('/run')).at(-1).options.payload.reread, true);
+});

@@ -10,10 +10,11 @@ from datetime import datetime
 from functools import lru_cache
 
 from backend.common.canonical import digest
-from backend.investigation import evidence_graph, mei, vnpt_hypotheses
+from backend.investigation import complaint_policy, evidence_graph, mei, mei_groups, vnpt_hypotheses
 from backend.shared_state.errors import VersionConflict
 
 from . import mei_cases as files
+from . import mei_rules
 from .assurance import ZONE, _commit, _guard, _now, _version
 
 RUN, LESSON, NOTE, STEP = 'mei_run', 'mei_lesson', 'mei_feedback', 'mei_lesson_step'
@@ -98,6 +99,90 @@ def _say(row) -> str:
             'mei_invoices': lambda: f"Hóa đơn {f['invoice_id']}, nghĩa vụ {f['obligation_id']}, nhận giao dịch {f['txn_id']}"}[row.kind]()
 
 
+# ------------------------------------------------------------------------------------------------ what complaints show together
+def _newest(store, mid: str) -> dict[str, dict]:
+    out = {}
+    for run in _runs(store, mid):
+        out[run['case_id']] = run
+    return out
+
+
+def _known(store, mid: str, case: Mapping, as_of: str, before: list[dict]) -> list[dict]:
+    cid, cases = case['complaint']['case_id'], files.all_cases(store, mid)
+    own = {s for r in before for s in r.get('states', {})} | {t['source'] for t in files.stored(store, mid, files.TABLE, cid)}
+    others = [dict(case_id=k, partner_id=cases[k]['complaint']['partner_id'], as_of=r['as_of'], states=r['states'])
+              for k, r in _newest(store, mid).items() if k != cid and r.get('states')]
+    return mei_groups.known_bad(complaint_of(case['complaint']), as_of, others, own)
+
+
+def _patterns(store, mid: str) -> list[dict]:
+    """Read from cases that stopped because a notice names an entry the records do not have."""
+    cases, out = files.all_cases(store, mid), []
+    for cid, run in _newest(store, mid).items():
+        if run['stop_reason'] != 'CONFLICT' or run['result']['charged_times'] is not None:
+            continue
+        known, wanted = files.assemble(store, mid, cases[cid], run['options']['as_of']), set(run['result']['conflicting_ids'])
+        entries = {r['fields']['txn_id'] for r in known['rows'] if r['kind'] in ('mei_ledger', 'mei_bank') and f"{r['kind']}:{r['key']}" in wanted}
+        c = known['complaint']
+        out.append(dict(case_id=cid, partner_id=c['partner_id'], channel=c.get('channel', 'VI'), notices=c['notices'], entries=sorted(entries)))
+    return mei_groups.patterns(out)
+
+
+def rule_new(store, state: dict, principal, body: dict, approved, candidate) -> dict:
+    mid = state['ctx'].merchant_id
+
+    def trial(rule: dict) -> dict:
+        """Every complaint of the shop whose references the rule reads differently, before and after."""
+        n, active = dict(cases=0, resolved=0, harmed=0, still_open=0), [x for x in mei_rules.stored(store, mid) if x['status'] == 'ACTIVE']
+        for case in files.all_cases(store, mid).values():
+            known = files.assemble(store, mid, case, files.latest(store, mid, case))
+            old, new = (mei_rules.rewrite(known['complaint'], rules)[0] for rules in (active, [*active, rule]))
+            if old == new:
+                continue
+            index = index_of(known['rows'], files.latest(store, mid, case))
+            was, now = (mei.investigate(index, complaint_of(c), _history()[0])['result']['verdict'] for c in (old, new))
+            n['cases'] += 1
+            n['resolved'] += was is None and now is not None
+            n['harmed'] += was is not None and now != was
+            n['still_open'] += now is None
+        return n
+    return mei_rules.create(store, state, principal, body, approved, candidate, _patterns(store, mid), trial)
+
+
+def group_request(store, state: dict, partner_id: str, period: str, source: str) -> dict:
+    """One text for all open cases that wait for the same table. It names transactions and no customer. Nothing is sent."""
+    mid = state['ctx'].merchant_id
+    group = next((g for g in _groups(store, mid) if (g['partner_id'], g['period'], g['source']) == (partner_id, period, source)), None)
+    if group is None or not group['open']:
+        raise KeyError('no open group')
+    month, runs = f'{period[5:]}/{period[:4]}', _newest(store, mid)
+    lines = [f"Kính gửi {group['provider']},", '', f"Đề nghị cung cấp {group['title'].lower()} kỳ {month} của đối tác {partner_id}.",
+             f"Tài liệu này dùng cho {len(group['open'])} khiếu nại đang chờ:", '']
+    for cid in group['open']:
+        txns = ', '.join(runs[cid]['result']['txns']) or 'chưa xác định'
+        lines.append(f'- {cid}: giao dịch {txns}')
+    lines += ['', 'Bản nháp do Finora soạn từ dữ liệu mô phỏng, chưa gửi đi. Người phụ trách kiểm tra rồi tự gửi.']
+    return dict(file_name=f'yeu-cau-{partner_id}-{source}-{period}.txt'.lower(), text='\n'.join(lines) + '\n')
+
+
+def _groups(store, mid: str) -> list[dict]:
+    cases = files.all_cases(store, mid)
+    return mei_groups.groups(dict(case_id=cid, run=run, partner_id=cases[cid]['complaint']['partner_id'], period=complaint_of(cases[cid]['complaint']).period)
+                             for cid, run in _newest(store, mid).items())
+
+
+def _policy(state: dict, case: Mapping, check: dict | None, *, brief: bool = False) -> dict:
+    """The deadline of one complaint. A prepared demo case lives at the simulation date, a typed one at the real date."""
+    demo = bool(case['rows'])
+    now = state['ctx'].as_of.isoformat() if demo else files.now()
+    return complaint_policy.guidance(files.load('policy-passages.json'), case['complaint'], now, closed_at=check and (now if demo else check['at']), brief=brief)
+
+
+def policy_search(store, state: dict, case_id: str, query: str) -> dict:
+    mid = state['ctx'].merchant_id
+    return complaint_policy.look_up(files.load('policy-passages.json'), files.case_of(store, mid, case_id)['complaint'], files._text(query, 300, 'Câu hỏi', 2))
+
+
 def overview(store, state: dict) -> dict:
     mid, latest = state['ctx'].merchant_id, {}
     for run in _runs(store, mid):
@@ -111,23 +196,34 @@ def overview(store, state: dict) -> dict:
                   'IN_PROGRESS' if run['stop_reason'] == 'WAITING' else 'ANSWERED' if run['result']['verdict'] else 'WAITING_EVIDENCE')
         cases.append(dict(case_id=cid, title=c['title'], amount_vnd=c['amount_vnd'], partner_id=c['partner_id'], at=c['notices'][0][1], status=status,
                           gap_seconds=int((max(times) - min(times)).total_seconds()), can_wait='later' in c, own=not case['rows'],
-                          verdict=run and run['result']['verdict'], stop_reason=run and run['stop_reason'], runs=run['run'] if run else 0))
+                          verdict=run and run['result']['verdict'], stop_reason=run and run['stop_reason'], runs=run['run'] if run else 0,
+                          clock=_policy(state, case, checks.get(cid), brief=True)))
     memory, trial = _history()
+    rules = mei_rules.stored(store, mid)
+    used = {(x['partner_id'], x['channel'], x['prefix']) for x in rules if x['status'] == 'ACTIVE'}
     return dict(merchant_id=mid, release_id=state['release'].release_id, version=_version(store, mid), cases=cases, hypotheses=mei.HYPOTHESES,
                 sources={k: s.title for k, s in mei.SOURCES.items()}, templates={k: files.tables.template(k) for k in mei.SOURCES}, basis=BASIS,
                 lessons=[{k: v for k, v in x.items() if k != 'stored'} for x in _lessons(store, mid)], scores=scores(store, mid),
+                groups=_groups(store, mid), rules=mei_rules.shown(rules), rule_scopes=mei_rules.SCOPES,
+                patterns=[p for p in _patterns(store, mid) if (p['partner_id'], p['channel'], p['prefix']) not in used],
                 learned_from=memory.cases + len(checks), trial_cases=len(trial), source_mode='synthetic', decision_scope='SIMULATION_ONLY')
 
 
 def _investigate(store, mid: str, case: dict, lessons: tuple, options: dict) -> dict:
     known = files.assemble(store, mid, case, options['as_of'])
     index, graph = index_of(known['rows'], options['as_of']), evidence_graph.Graph()
-    out = mei.investigate(index, complaint_of(known['complaint']), _memory(store, mid, options.get('learned', [])), lessons=lessons,
-                          cross_check=options['cross_check'], limit=options['steps'], graph=graph)
+    wanted, skip = set(options.get('rules', ())), options.get('known', [])
+    asked, rewritten = mei_rules.rewrite(known['complaint'], [x for x in mei_rules.stored(store, mid) if x['rule_id'] in wanted])
+    out = mei.investigate(index, complaint_of(asked), _memory(store, mid, options.get('learned', [])), lessons=lessons,
+                          cross_check=options['cross_check'], limit=options['steps'], graph=graph,
+                          known={k['source']: k['status'] for k in skip})
     rows = {r.id: r for r in index.rows.values()}
     for step in out['steps']:
         step['records'] = [dict(id=i, text=_say(rows[i]), available_at=rows[i].available_at) for i in step['row_ids']]
-    return dict(out, receipts=files.receipt_modes(store, mid, case['complaint']['case_id'], options['as_of']))
+    states = {s['source']: [{k: r.fields[k] for k in ('period', 'synced_to')} for r in index.rows.values()
+                            if r.kind == 'mei_state' and r.fields['source'].split(':')[0] == s['source']] for s in out['steps']}
+    skipped = [dict(k, title=mei.SOURCES[k['source']].title, cost=mei.SOURCES[k['source']].cost) for k in skip]
+    return dict(out, states=states, skipped=skipped, rewritten=rewritten, receipts=files.receipt_modes(store, mid, case['complaint']['case_id'], options['as_of']))
 
 
 def _overrule(old: dict, partner_id: str, lessons: list[dict]) -> tuple[list, list[str]]:
@@ -155,12 +251,12 @@ def _similar(store, mid: str, case_id: str, partner_id: str) -> list[str]:
 
 def investigate(store, state: dict, principal, case_id: str, body: dict) -> dict:
     release, mid = state['release'], state['ctx'].merchant_id
-    request, version = _guard(body, {'steps', 'cross_check', 'later'}, release)
+    request, version = _guard(body, {'steps', 'cross_check', 'later', 'reread'}, release)
     case = files.case_of(store, mid, case_id)
     partner = case['complaint']['partner_id']
-    steps, cross, later = body.get('steps'), body.get('cross_check', False), body.get('later', False)
-    if (steps is not None and (type(steps) is not int or not 1 <= steps <= len(mei.SOURCES))) or type(cross) is not bool or type(later) is not bool:
-        raise ValueError('steps, cross_check and later are not valid')
+    steps, cross, later, reread = body.get('steps'), body.get('cross_check', False), body.get('later', False), body.get('reread', False)
+    if (steps is not None and (type(steps) is not int or not 1 <= steps <= len(mei.SOURCES))) or any(type(x) is not bool for x in (cross, later, reread)):
+        raise ValueError('steps, cross_check, later and reread are not valid')
     if later and 'later' not in case['complaint']:
         raise ValueError('nothing new is expected for this case')
     lessons, before = _lessons(store, mid), _runs(store, mid, case_id)
@@ -168,7 +264,9 @@ def investigate(store, state: dict, principal, case_id: str, body: dict) -> dict
     as_of = max([files.latest(store, mid, case, later), *(r['options']['as_of'] for r in before)])
     options = dict(as_of=as_of, steps=steps, cross_check=cross or any(r['options']['cross_check'] for r in before),
                    lessons=[x['lesson_id'] for x in lessons if x['status'] == 'ACTIVE'],
-                   learned=sorted(_check_key(c) for cid, c in _checks(store, mid).items() if cid != case_id))
+                   learned=sorted(_check_key(c) for cid, c in _checks(store, mid).items() if cid != case_id),
+                   rules=[x['rule_id'] for x in mei_rules.stored(store, mid) if x['status'] == 'ACTIVE'],
+                   known=[] if reread else _known(store, mid, case, as_of, before))
     mark = digest(['mei', case_id, options, len(before)])
     out = _investigate(store, mid, case, _active(lessons), options)
     also, suspended, old = [], [], _standing(before)
@@ -201,7 +299,7 @@ def case_file(store, state: dict, case_id: str, replay: int | None = None) -> di
     out = dict(case_id=case_id, complaint={k: case['complaint'][k] for k in ('title', 'amount_vnd', 'partner_id', 'account', 'notices', 'opened_at')},
                runs=runs, feedback=_of_case(store, mid, NOTE, case_id), handoffs=_of_case(store, mid, HANDOFF, case_id),
                verifications=_of_case(store, mid, CHECK, case_id), has_sample=(files.FOLDER / f'bien-nhan-{case_id}.png').is_file(),
-               **files.attachments(store, mid, case_id))
+               policy=_policy(state, case, _checks(store, mid).get(case_id)), **files.attachments(store, mid, case_id))
     if replay is not None:
         old = next((r for r in runs if r['run'] == replay), None)
         if old is None:
@@ -295,6 +393,8 @@ def dossier(store, state: dict, case_id: str) -> dict:
     if r['charged_times'] is not None:
         lines.append(f"Số lần thu: {r['charged_times']}." + (f" Đã hoàn: {money(r['returned_vnd'])}." if r['returned_vnd'] is not None else '')
                      + (f" Cần xem xét hoàn: {money(r['review_refund_vnd'])}." if r['review_refund_vnd'] else ''))
+    clock, clause = seen['policy']['clock'], seen['policy']['clause']
+    lines += ['', '## Hạn xử lý', f"{complaint_policy.say(clock)} Căn cứ: {clause['where']}, {clause['title']}. {clock['calendar']}"]
     lines += ['', '## 2. Bằng chứng', *(f"- {records[i]['text']} (`{i}`, có từ {records[i]['available_at']})" for i in dict.fromkeys(r['decisive_ids'] + r['conflicting_ids']) if i in records),
               '', '## 3. Đã đọc gì và vì sao dừng', *(f"- {s['title']}: {s['status']}. {s['why']}" for s in run['steps']),
               f"Lý do dừng: {run['stop_reason']}. Chi phí {run['cost']} đơn vị, chờ {run['minutes']} phút (giả định). Dữ liệu tới {run['as_of']}.", '',

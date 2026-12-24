@@ -108,7 +108,7 @@ def case(cid: str, mid: str, partner: str, kind: str, times: tuple, amount: int,
 
 
 def demo() -> list[dict]:
-    """The same two notices, 500.000 đồng three seconds apart, nine different worlds behind them."""
+    """The same two notices, 500.000 đồng three seconds apart: nine different worlds, then two groups with one shared cause each."""
     at = datetime(2026, 11, 18, 10, 0, 0, tzinfo=VN)
     times, every, later = (at, at + timedelta(seconds=3)), dict.fromkeys(SOURCES, True), datetime(2026, 11, 25, 9, 0, tzinfo=VN)
     build = lambda n, kind, partner='P01', ok=None, **more: case(f'KN-{n}', 'MCH-951', partner, kind, times, 500_000, {**every, **(ok or {})},
@@ -118,7 +118,24 @@ def demo() -> list[dict]:
     return [build('01', 'NOTICE_REPEATED'), build('02', 'DOUBLE_CHARGE'), build('03', 'TWO_OBLIGATIONS'), build('04', 'REVERSED'),
             build('05', 'DOUBLE_CHARGE', ok=dict(ALLOCATION=False, INVOICES=False), resolve=later),
             build('06', 'TWO_OBLIGATIONS', 'P02', ok=dict(LEDGER=False)),
-            build('07', 'TWO_OBLIGATIONS', 'P03'), build('08', 'DOUBLE_CHARGE', 'P03', wrong=True, resolve=later), clash]
+            build('07', 'TWO_OBLIGATIONS', 'P03'), build('08', 'DOUBLE_CHARGE', 'P03', wrong=True, resolve=later), clash,
+            *late_partner(build, later), *renamed_references(build)]
+
+
+def late_partner(build, later) -> list[dict]:
+    """P04: the ledger is behind for everybody, and the tables of the month are not there yet."""
+    return [build(n, kind, 'P04', ok=dict(LEDGER=False, ALLOCATION=False, INVOICES=False), resolve=later) for n, kind in
+            (('10', 'DOUBLE_CHARGE'), ('11', 'TWO_OBLIGATIONS'), ('12', 'DOUBLE_CHARGE'), ('13', 'TWO_OBLIGATIONS'))]
+
+
+def renamed_references(build) -> list[dict]:
+    """P05 began to print VQ- before the reference on its notices. Its records kept the old form."""
+    out = [build(n, kind, 'P05') for n, kind in (('14', 'NOTICE_REPEATED'), ('15', 'DOUBLE_CHARGE'), ('16', 'TWO_OBLIGATIONS'))]
+    for c in out:
+        cid = c['complaint']['case_id']
+        for i, notice in enumerate(c['complaint']['notices'], 1):
+            notice[2] = f"VQ-TX-{cid}-{1 if c['truth']['verdict'] == 'NOTICE_REPEATED' else i}"
+    return out
 
 
 def receipt() -> tuple[str, bytes]:

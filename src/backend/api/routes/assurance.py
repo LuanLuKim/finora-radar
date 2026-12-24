@@ -10,8 +10,8 @@ from hashlib import sha256
 
 from backend.api.pipeline import run_pipeline
 from backend.governance.authz import require
-from backend.orchestrator import assurance, mei, mei_cases
-from backend.policy_catalog.reference_rule import exact_candidate, validate, validate_candidate
+from backend.orchestrator import assurance, mei, mei_cases, mei_rules
+from backend.policy_catalog.reference_rule import KIND, exact_candidate, validate, validate_candidate
 from backend.policy_intake.notice_draft import REQUIRED, parse_notice
 from backend.policy_intake.receipt_draft import FIELDS, parse_receipt
 from backend.policy_intake.vnpt_smartreader import ReaderError, mode, read_image, read_notice, scan_image
@@ -124,6 +124,24 @@ def routes(api) -> list[Route]:
         replay = query.get('replay', [''])[0]
         return mei.case_file(store, state, case_id, int(replay) if replay else None)
 
+    def complaint_rule(state, *, query, body, principal):
+        fields = dict(partner_id=body.get('partner_id'), rail=body.get('channel'), prefix=body.get('prefix'), effective_from=body.get('effective_from'))
+        approved = validate(dict(fields, kind=KIND, recorded_at=mei_cases.now(), source_ref=body.get('reference'),
+                                                excerpt='Đối tác xác nhận cách ghi mã giao dịch', version='1'))
+        wider = {'exact': {}, 'any_partner': dict(partner_id=None), 'any_time': dict(effective_from=None)}
+        if body.get('scope') not in wider:
+            raise ValueError('Chọn phạm vi áp dụng.')
+        return mei.rule_new(store, state, principal, body, approved, validate_candidate({**fields, **wider[body['scope']]}))
+
+    def complaint_rule_step(state, rule_id, action, *, query, body, principal):
+        return mei_rules.step(store, state, principal, rule_id, action, body)
+
+    def complaint_group(state, *, query, body, principal):
+        return mei.group_request(store, state, *(query.get(k, [''])[0] for k in ('partner', 'period', 'source')))
+
+    def complaint_policy(state, case_id, *, query, body, principal):
+        return mei.policy_search(store, state, case_id, query.get('q', [''])[0])
+
     def complaint_model(state, case_id, *, query, body, principal):
         return mei.ask_model(store, state, case_id)
 
@@ -200,6 +218,7 @@ def routes(api) -> list[Route]:
             ('GET', base + '/incidents/([^/]+)/evidence', secured(incident_evidence)), ('GET', base + '/evidence', secured(evidence)),
             ('GET', base + '/evidence/withdraw', secured(withdraw)), ('GET', base + '/scenario', secured(scenario)),
             ('GET', base + '/mei', secured(complaints)), ('GET', base + '/mei/cases/([^/]+)', secured(complaint)),
+            ('GET', base + '/mei/cases/([^/]+)/policy', secured(said(complaint_policy))),
             ('GET', base + '/mei/cases/([^/]+)/model', secured(complaint_model, slow=True)),
             ('POST', base + '/mei/cases/([^/]+)/run', secured(complaint_run, 'propose')),
             ('POST', base + '/mei/cases/([^/]+)/feedback', secured(complaint_note, 'propose')),
@@ -210,4 +229,7 @@ def routes(api) -> list[Route]:
             ('POST', base + '/mei/cases/([^/]+)/handoff', secured(said(complaint_handoff), 'propose')),
             ('POST', base + '/mei/cases/([^/]+)/verify', secured(said(complaint_verify), 'propose')),
             ('GET', base + '/mei/cases/([^/]+)/dossier', secured(complaint_dossier)),
+            ('POST', base + '/mei/rules', secured(said(complaint_rule), 'propose')),
+            ('POST', base + '/mei/rules/([^/]+)/(activate|suspend)', secured(said(complaint_rule_step), 'propose')),
+            ('GET', base + '/mei/groups/request', secured(complaint_group)),
             ('POST', base + '/mei/lessons/([^/]+)/(shadow|activate|suspend)', secured(lesson, 'propose'))]

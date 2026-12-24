@@ -25,6 +25,21 @@ kết quả cho thấy cách làm đúng logic và chạy được, **không ph�
 - Mục tiêu nội bộ giảm 40% so với cách cố định **chưa đạt**.
 - Bài học trên web được thử trên 100 ca để riêng. Ca lịch sử của đối tác P03 được dựng sao cho nguồn đổi sau lúc học, để minh họa khi nào bài học có ích.
 
+### Gom khiếu nại cùng nguyên nhân
+
+6.000 ca mỗi dòng (10 seed). "Nhớ" là không đọc lại nguồn mà ít nhất hai ca cùng đối tác vừa thấy hỏng trong 4 giờ, và không ca nào thấy dùng được. Chi phí mỗi ca đúng / ca sai / ca giữ mở:
+
+| Nhóm | Cố định | Cố định, có nhớ | MEI | MEI, có nhớ |
+|---|---:|---:|---:|---:|
+| Chung nguồn, 3 ca | 7,00 / 69 / 389 | 6,80 / 69 / 389 | 6,76 / 53 / 389 | **6,61** / 53 / 389 |
+| Chung nguồn, 5 ca | 6,91 / 58 / 381 | 6,45 / 58 / 381 | 6,70 / 41 / 381 | **6,35** / 41 / 381 |
+| Chung nguồn, 10 ca | 7,11 / 76 / 426 | 6,41 / 76 / 426 | 6,91 / 61 / 426 | **6,39** / 61 / 426 |
+| Nguồn hỏng ngẫu nhiên, 10 ca | 6,69 / 61 / 337 | 6,77 / 57 / 376 | 6,50 / 49 / 337 | 6,58 / 49 / 363 |
+
+- MEI có nhớ rẻ hơn cố định không nhớ 6%, 8% và 10%, không thêm ca sai khi các ca thật sự chung nguồn.
+- Phần lớn lợi ích đến từ việc nhớ: thứ tự cố định có nhớ gần bằng MEI có nhớ ở nhóm 10 ca.
+- Nếu nguồn hỏng ngẫu nhiên từng ca thì nhớ có hại: thêm ca giữ mở. Người dùng có nút "Đọc lại mọi nguồn". Giả định các ca chung trạng thái nguồn **chưa được kiểm với dữ liệu thật**.
+
 ## Phần mở rộng H1–H7
 
 | | Câu hỏi | Kết quả | Cách làm đơn giản để so |
@@ -64,6 +79,7 @@ không ghép sai khi tệp thiếu dòng, không phải tỷ lệ ghép.
 
 ```
 python -B -m scripts.vnpt.mei_bench                      # điều tra khiếu nại, dưới 1 phút
+python -B -m scripts.vnpt.mei_group_bench                # gom khiếu nại, dưới 1 phút
 python -B -m scripts.vnpt.evaluate --split holdout        # H1–H4
 python -B -m scripts.vnpt.evidence_bench --seeds 10       # H5–H7, khoảng 10 giây
 python -B -m scripts.vnpt.real_orders --help              # đơn thật

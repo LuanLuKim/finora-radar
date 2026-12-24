@@ -7,7 +7,7 @@ and which duty each remaining charge pays. A source that is behind, from another
 from __future__ import annotations
 
 from collections import defaultdict
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
@@ -292,11 +292,14 @@ Chooser = Callable[[Complaint, dict, list], str | None]
 
 def investigate(index: Index, complaint: Complaint, memory: Memory, *, lessons: Iterable[Lesson] = (), budget: int = BUDGET,
                 cross_check: bool = False, order: tuple[str, ...] | None = None, read_all: bool = False, limit: int | None = None,
-                graph: Graph | None = None) -> dict:
-    """Read, judge and stop. ``order`` and ``read_all`` give the comparison habits the same rules and the same budget."""
+                graph: Graph | None = None, known: Mapping[str, str] | None = None) -> dict:
+    """Read, judge and stop. ``known`` names sources already found unusable by other cases, with their status: not read, not paid for.
+
+    ``order`` and ``read_all`` give the comparison habits the same rules and the same budget."""
     if graph is not None:
         graph.start((complaint.merchant_id, complaint.case_id, 'MEI'))
-    seen, steps, cost, minutes, lessons = [], [], 0, 0, tuple(lessons)
+    seen = [dict(source=s, status=status, rows=[], state_ids=[]) for s, status in (known or {}).items()]
+    steps, cost, minutes, lessons = [], 0, 0, tuple(lessons)
     result = judge(complaint, seen, cross_check=cross_check)
     while True:
         options = rank(complaint, result, seen, memory, lessons, everything=read_all)
