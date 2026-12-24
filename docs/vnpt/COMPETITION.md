@@ -8,7 +8,7 @@ nghĩa là hãng không làm được. Các tỷ lệ 99% trên trang bán hàng
 | Đối soát nhiều nguồn | Đơn, cổng thanh toán, ngân hàng | Có, luật cấu hình được | Đơn, cổng thanh toán, ngân hàng | Có | Doanh thu và tiền sàn trả | Sổ kế toán và ngân hàng | Sổ cái và tệp ngoài |
 | Quản lý khoản lệch | Có | Có | Có, có nhật ký thao tác | Có | Chỉ ra chênh lệch | Cảnh báo số dư lệch | Không thấy nêu |
 | AI gợi ý luật hoặc nguyên nhân | Gợi ý nguyên nhân có dẫn chứng từ | Gợi ý luật, phát hiện bất thường, trợ lý | Không thấy nêu | Gợi ý cặp ghép | Không thấy nêu | Gợi ý chứng từ khớp | Không thấy nêu |
-| Tìm đơn bị ảnh hưởng trước khi đổi luật (H3) | Có | Không thấy nêu | Không thấy nêu | Không thấy nêu | Không thấy nêu | Không thấy nêu | Không thấy nêu |
+| Tìm đơn bị ảnh hưởng trước khi đổi luật (H3). Settler đã có, xem dưới | Có | Không thấy nêu | Không thấy nêu | Không thấy nêu | Không thấy nêu | Không thấy nêu | Không thấy nêu |
 | Tự sinh phản ví dụ để chặn luật sai (H4) | Có | Không thấy nêu | Không thấy nêu | Không thấy nêu | Không thấy nêu | Không thấy nêu | Không thấy nêu |
 | Chấm đủ bằng chứng cho từng kết luận (H6) | Có, 5 mức | Không thấy nêu | Hai loại lệch: khác nhau, chưa có đối ứng | Không thấy nêu | Không thấy nêu | Không thấy nêu | Không thấy nêu |
 | Chứng từ đổi thì kết luận nào đổi (H5) | Có | Không thấy nêu | Tự tính lại sau khi xử lý khoản lệch | Không thấy nêu | Không thấy nêu | Không thấy nêu | Không thấy nêu |
@@ -18,10 +18,22 @@ nghĩa là hãng không làm được. Các tỷ lệ 99% trên trang bán hàng
 Hãy mở tay hai trang [xuất nhập giữa các môi trường](https://support.du.co/hc/en-us/articles/360034105133-Import-export-processes-across-sandbox-testing-and-production-environments)
 và [thông cáo trợ lý viết luật](https://www.businesswire.com/news/home/20250929875030/en) trước khi viết về Duco.
 
+## Dự án mã mở gần nhất
+
+| Dự án | Đã có gì trùng với Radar | Radar khác ở đâu |
+|---|---|---|
+| [Settler](https://github.com/Hardonian/Settler) (MIT) | Thử luật mới trên giao dịch cũ và so trước, sau ([mã](https://github.com/Hardonian/Settler/blob/HEAD/packages/reconciliation-core/src/counterfactual-policy-sandbox.ts)). Có API tìm tác động của chính sách trên đồ thị | Radar tự sinh ca **ngoài lịch sử** để tìm lỗi của luật |
+| [ReconForge](https://github.com/aadityaprabu/recon-forge) (MIT) | AI đề xuất sửa luật phí, hạn trả. Chạy thử trên lịch sử, người duyệt, có thể quay lui | Như trên. Radar còn chấm đủ bằng chứng cho từng kết luận |
+| [FinTrace](https://github.com/HarshitR2004/fintrace) (chưa ghi giấy phép) | Đồ thị giao dịch, AI điều tra, gói bằng chứng, giữ mở khi chưa đủ | Radar chỉ ra bước cần xem tiếp và kết luận nào đổi khi chứng từ bị rút |
+
+Mới đọc README và một phần mã của ba dự án này, chưa chạy thử.
+
 **Kết luận dùng được**
-- Đối soát nhiều nguồn, quản lý khoản lệch và AI gợi ý **không phải điểm mới**. Nhiều hãng đã làm và làm ở quy mô lớn hơn.
-- Bốn phần H3, H4, H5, H6 trên bảy phần cốt lõi không thấy nêu đầy đủ ở các trang đã đọc. Đây là căn cứ cho tiêu chí khác biệt từ 30%.
-- Không viết "chưa ai làm". Viết "chưa thấy trong tài liệu công khai của các sản phẩm nhóm đã khảo sát".
+- **Không phải điểm mới:** đối soát nhiều nguồn, quản lý khoản lệch, AI điều tra, đồ thị bằng chứng, chạy thử luật trên lịch sử trước khi duyệt.
+- **Chưa thấy ở các nguồn đã đọc:** tự sinh phản ví dụ ngoài lịch sử để chặn luật sai (H4), chấm năm mức đủ bằng chứng cho từng kết luận (H6),
+  tìm kết luận bị ảnh hưởng khi chứng từ đến muộn hoặc bị rút (một phần của H5).
+- Điểm khác nên nhấn là **cách kết hợp** cho bài toán thu hộ và quyết toán cho cửa hàng, không phải từng phần riêng lẻ.
+- Viết "chưa thấy trong các nguồn đã khảo sát", không viết "chưa ai làm".
 
 **Nguồn:** [Simetrik AI](https://simetrik.com/reconciliation-software/simetrik-ai/),
 [Hyperswitch: xử lý ngoại lệ](https://docs.hyperswitch.io/features/core/payments-modules/reconciliation-product/exception-handling.md),
