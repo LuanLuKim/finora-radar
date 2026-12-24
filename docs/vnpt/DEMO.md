@@ -20,14 +20,16 @@ bash scripts/vnpt/run.sh
 Mở địa chỉ script in ra, thường là `http://127.0.0.1:18080/?shop=MCH-951&vnpt=1#assurance`, chọn **Nguyễn Thu Mai**.
 Cổng bận thì script tự chọn cổng kế tiếp. Nếu chạy trên máy chủ từ xa, chuyển tiếp cổng web trong VS Code (tab Ports).
 
-## Kịch bản 3–4 phút
+## Kịch bản khoảng 5 phút
 
 1. **Dòng tiền:** 500 → 470 triệu, năm thành phần của 30 triệu. Mở "Chưa đủ bằng chứng".
 2. **Khoản cần xử lý:** lập hồ sơ cho khoản 6 triệu, xem hồ sơ để thấy mô phỏng 476 triệu. Bấm "Cần xem gì tiếp?", mở
-   chứng từ, bấm "Hỏi AI về chứng từ đã mở".
+   chứng từ, bấm "Hỏi AI về chứng từ đã mở". Bấm "Đủ bằng chứng chưa?", mở danh sách chứng từ, chọn "Nếu chứng từ này bị rút?".
 3. **Thử thay đổi luật:** đọc thông báo bằng OCR, so với ảnh gốc, chọn "Thử luật rộng hơn". Luật qua được lịch sử nhưng bị
    phản ví dụ chặn.
 4. Bỏ chọn, chạy lại: cần người duyệt. Quay về Dòng tiền, báo cáo gốc vẫn 470 triệu.
+5. **Thử đổi phí:** cuối tab Thử thay đổi luật, nhập phí mới 260 (2,6%), trả sau 3 ngày. Phí tăng 500.000 đồng, tiền ngân hàng đã
+   nhận không đổi.
 
 **Nhập tệp:** ở Dòng tiền, bấm "Nhập thêm tệp…", chọn tab Dữ liệu, thả `datasets/vnpt/sao-ke-bo-sung.csv`. Quay lại Radar, tiền đã
 nhận tăng từ 470 lên 476 triệu. Thao tác này đổi dữ liệu thử, muốn về ban đầu thì chạy lại với `FINORA_DB_PATH` mới.
@@ -45,5 +47,5 @@ Dùng mô hình VNPT AI: đặt `AGENT_PROVIDER=vnpt` và các biến `VNPT_LLM_
 
 AI đọc `AGENT_API_URL`, `AGENT_API_KEY`, `AGENT_MODEL` trong `.env`. Không có AI thì web vẫn chạy đủ, trừ phần gợi ý.
 
-**Chạy test:** `.venv/bin/python -B -m pytest -q tests/backend` và `node --test tests/frontend/*.test.mjs`. **Đo OCR:** `python -B -m scripts.vnpt.ocr_bench`. **So cách ghép:** `python -B -m scripts.vnpt.compare`.
+**Chạy test:** `PYTHONPATH=src .venv/bin/python -m pytest -q` và `node --test tests/frontend/vnpt-assurance.test.mjs`. **Đo OCR:** `python -B -m scripts.vnpt.ocr_bench`. **So cách ghép:** `python -B -m scripts.vnpt.compare`. **Các phép đo khác:** [EXPERIMENTS.md](EXPERIMENTS.md).
 Chưa chạy thử trên Windows.

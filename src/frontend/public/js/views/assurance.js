@@ -34,8 +34,19 @@ const vnd = n => Number.isSafeInteger(n) ? `${n.toLocaleString('vi-VN')} ₫` : 
 const day = value => /^\d{4}-\d{2}-\d{2}/.test(value || '') ? value.slice(0, 10).split('-').reverse().join('/') : 'chưa có';
 const why = code => REASONS[code] || code;
 const tag = (text, tone = 'neutral') => `<span class="va-tag va-${tone}">${esc(text)}</span>`;
+const CLAIMS = { PSP_RECORDED: 'Đối tác đã ghi nhận chuyển', MERCHANT_RECEIVED: 'Ngân hàng đã nhận tiền của đơn',
+  AMOUNT_CORRECT: 'Số tiền đúng hợp đồng', READY_TO_RESOLVE: 'Có thể đề nghị giải quyết' };
+const PROOF = { VERIFIED: ['Đủ bằng chứng', 'good'], SUPPORTED: ['Mới có một phía', 'warn'], INSUFFICIENT: ['Chưa đủ', 'warn'],
+  CONFLICTING: ['Chứng từ mâu thuẫn', 'danger'], UNAVAILABLE: ['Nguồn đang thiếu', 'warn'] };
+const GAPS = { CALENDAR_MISSING: 'chưa có lịch làm việc', TERMS_CONFLICT: 'hai điều khoản mâu thuẫn', TERMS_MISSING: 'không có điều khoản áp dụng' };
+const RECORDS = { sales_orders: 'Đơn bán', payments: 'Giao dịch ở cổng thanh toán', settlements: 'Lô quyết toán', settlement_lines: 'Dòng quyết toán',
+  bank_statement: 'Báo Có ngân hàng', refunds: 'Phiếu hoàn tiền', contracts: 'Biểu phí hợp đồng' };
+const records = order => order.why.nodes.filter(n => RECORDS[n.kind]);
+const proof = status => tag(...(PROOF[status] || [status || 'không còn', 'neutral']));
+const signed = value => Number.isSafeInteger(value) && value > 0 ? `+${vnd(value)}` : vnd(value);
 const fresh = shop => ({ shop, tab: 'insights', data: null, error: '', open: '', busy: false, notice: null, preview: null,
-  wide: false, plans: {}, files: {}, confirmed: {}, retry: null, ai: {}, readError: null });
+  wide: false, plans: {}, files: {}, confirmed: {}, retry: null, ai: {}, readError: null,
+  proofs: {}, removed: {}, dropped: '', scenario: null, terms: {}, termsError: '' });
 
 let model = fresh(''), root = null, token = 0;
 
@@ -89,6 +100,25 @@ function planView(id) {
     <p class="va-note">Giả thuyết còn lại: ${plan.open_hypotheses.map(h => esc(h.text)).join('; ') || 'không có'}. Chi phí tính bằng đơn vị mô phỏng.${plan.restricted_exists ? ' Có nguồn ngoài quyền của bạn.' : ''}</p>${aiView(id, plan)}</div>`;
 }
 
+function proofView(id) {
+  const found = model.proofs[id];
+  if (!found) return `<button type="button" class="va-button" data-va="proof:${esc(id)}">Đủ bằng chứng chưa?</button>`;
+  return `<div class="va-plan"><h4>Từng kết luận đã đủ bằng chứng chưa</h4>${found.orders.map(order => `<section><h4>${esc(order.order_id)}</h4><ul>${
+    Object.entries(CLAIMS).map(([key, label]) => { const c = order.claims[key];
+      return `<li>${label}: ${proof(c.status)}${c.next_action ? ` ${esc(c.next_action)}.` : ''}</li>`; }).join('')}</ul>
+    <details${model.dropped === order.order_id ? ' open' : ''}><summary>Dựa trên ${records(order).length} chứng từ</summary><ul>${records(order).map(n => `
+      <li>${RECORDS[n.kind]} <code>${esc(n.id.split(':').slice(1).join(':'))}</code> <button type="button" class="va-button" data-va="drop:${esc(order.order_id)}:${esc(n.id)}" ${model.busy ? 'disabled' : ''}>Nếu chứng từ này bị rút?</button>${model.dropped === order.order_id ? dropView(model.removed[n.id]) : ''}</li>`).join('')}</ul>
+      ${order.why.complete ? '' : '<p class="va-note">Danh sách chưa đầy đủ.</p>'}</details></section>`).join('')}
+    ${found.orders_total > found.orders.length ? `<p class="va-note">Còn ${found.orders_total - found.orders.length} đơn khác.</p>` : ''}</div>`;
+}
+
+function dropView(r) {
+  if (!r) return '';
+  return `<p>${tag('Mô phỏng', 'warn')} ${r.changed.length ? `${r.changed.length} kết luận đổi:` : 'Không kết luận nào đổi.'}</p>
+    <ul>${r.changed.map(c => `<li>${esc(c.order_id)}, ${esc(CLAIMS[c.claim_id])}: ${proof(c.before)} → ${proof(c.after)}</li>`).join('')}</ul>
+    <p class="va-note">Đọc ${r.rows_read} dòng thay vì ${r.full_rows_read}. ${r.equals_full_scan ? 'Kết quả trùng với tính lại toàn bộ.' : 'Kết quả lệch với tính lại toàn bộ, không dùng được.'}</p>`;
+}
+
 function aiView(id, plan) {
   if (!plan.read.length) return '';
   const ai = model.ai[id], names = new Map(plan.read.map(r => [r.evidence_id, r.title])), open = new Set(plan.open_hypotheses.map(h => h.id));
@@ -112,7 +142,7 @@ function incidents(data) {
       ${item.missing_evidence.length ? `<p>Còn thiếu: ${item.missing_evidence.map(e => esc(e.title)).join(', ')}.</p>` : ''}
       ${found ? `<p>${tag(STATUS[found.status] || found.status, 'info')} Hồ sơ ${esc(found.case_id)} <button type="button" class="va-button" data-va="case:${esc(found.case_id)}">Xem hồ sơ</button></p>` :
         `<button type="button" class="va-button va-primary" data-va="open:${esc(item.incident_id)}" ${model.busy ? 'disabled' : ''}>Lập hồ sơ tra soát</button>`}
-      ${file ? caseView(file) : ''}${item.batch_id ? planView(item.incident_id) : ''}</article>`;
+      ${file ? caseView(file) : ''}${item.batch_id ? planView(item.incident_id) : ''}${proofView(item.incident_id)}</article>`;
   }).join('') + past;
 }
 
@@ -137,7 +167,26 @@ function prevent(data) {
       <label class="va-check"><input type="checkbox" name="wide" ${model.wide ? 'checked' : ''}> Thử luật rộng hơn: bỏ điều kiện kênh</label>
       <button class="va-button va-primary" ${model.busy ? 'disabled' : ''}>Xác nhận phạm vi và chạy thử</button></form></section></div>`;
   const failed = model.readError && !n ? `<div class="va-note va-danger" role="alert">${esc(model.readError.text)} <button type="button" class="va-button" data-va="typed:${esc(model.readError.id)}">Dùng bản nhập sẵn</button></div>` : '';
-  return failed + steps + (model.preview ? result(model.preview) : '');
+  return failed + steps + (model.preview ? result(model.preview) : '') + termsView();
+}
+
+function termsView() {
+  const t = { partner: 'P01', rail: 'CARD', from: '2026-11-01', bps: '', days: '', ...model.terms }, r = model.scenario;
+  const cell = (label, key, format = vnd) => `<tr><td>${label}</td><td>${format(r.baseline[key])}</td><td>${format(r.scenario[key])}</td><td>${signed(r.delta[key])}</td></tr>`;
+  return `<section><h3>Thử đổi phí hoặc hạn trả tiền</h3><form data-va-form="terms" class="va-terms">
+      <label>Đối tác<input name="partner" required maxlength="40" value="${esc(t.partner)}"></label>
+      <label>Kênh<input name="rail" required maxlength="40" value="${esc(t.rail)}"></label>
+      <label>Áp dụng từ<input type="date" name="from" required value="${esc(t.from)}"></label>
+      <label>Phí mới (100 = 1%)<input type="number" name="bps" min="0" max="10000" step="1" value="${esc(t.bps)}"></label>
+      <label>Trả sau mấy ngày làm việc<input type="number" name="days" min="0" max="60" step="1" value="${esc(t.days)}"></label>
+      <button class="va-button va-primary" ${model.busy ? 'disabled' : ''}>Xem tác động</button></form>
+    ${model.termsError ? `<p class="va-note va-danger" role="alert">${esc(model.termsError)}</p>` : ''}
+    ${!r ? '' : r.status !== 'OK' ? `<p class="va-note va-warn" role="status">Thiếu căn cứ để tính: ${r.problems.map(p => `${esc(GAPS[p.code] || p.code)} (${p.order_ids.length} đơn)`).join(', ')}.</p>` : `
+      <div class="va-result" aria-live="polite"><h4>${r.changed_orders}/${r.orders} đơn thay đổi ${tag('Mô phỏng', 'warn')}</h4>
+      <table><thead><tr><th>Chỉ tiêu</th><th>Hiện tại</th><th>Phương án thử</th><th>Chênh</th></tr></thead><tbody>
+        ${cell('Phí', 'fee_vnd')}${cell('Phải nhận sau phí và hoàn', 'net_vnd')}${cell('Đã tới hạn', 'due_vnd')}${cell('Chưa tới hạn', 'not_due_vnd')}
+        <tr><td>Ngân hàng đã ghi nhận</td><td>${vnd(r.bank_recorded_vnd)}</td><td>${vnd(r.bank_recorded_vnd)}</td><td>${vnd(0)}</td></tr></tbody></table>
+      <p class="va-note">${r.assumptions.map(esc).join(' ')}${r.orders_left_out ? ` ${r.orders_left_out} đơn chưa đủ căn cứ nên không tính.` : ''} Mã ${esc(r.scenario_id)}.</p></div>`}</section>`;
 }
 
 function result(r) {
@@ -229,6 +278,12 @@ function act(action) {
     return ask(`/incidents/${encodeURIComponent(id)}/plan?seen=${encodeURIComponent(seen.join(','))}&model=1`, undefined,
       answer => { model.ai[id] = answer.model; });
   }
+  if (name === 'proof') return ask(`/incidents/${encodeURIComponent(id)}/evidence`, undefined, answer => { model.proofs[id] = answer; });
+  if (name === 'drop') {
+    const record = rest.slice(1).join(':');
+    model.dropped = rest[0];
+    return ask(`/evidence/withdraw?row=${encodeURIComponent(record)}`, undefined, answer => { model.removed[record] = answer; });
+  }
   if (name === 'case') return ask(`/cases/${encodeURIComponent(id)}`, undefined, answer => { model.files[id] = answer; });
   if (name === 'run') return ask(`/runs/${encodeURIComponent(id)}`, undefined, answer => {
     model.preview = { ...answer.report, run_id: answer.run_id }; model.tab = 'prevent'; });
@@ -240,6 +295,13 @@ function act(action) {
 
 function submit(form) {
   const values = Object.fromEntries(new FormData(form));
+  if (form.dataset?.vaForm === 'terms') {
+    model.terms = values; model.scenario = null;
+    model.termsError = values.bps || values.days ? '' : 'Hãy nhập phí mới hoặc số ngày mới.';
+    if (model.termsError) return draw();
+    return ask(`/scenario?${new URLSearchParams(values)}`, undefined, answer => { model.scenario = answer; },
+      error => { model.termsError = error.status === 400 ? 'Không có hợp đồng nào khớp đối tác, kênh và ngày này.' : message(error); });
+  }
   model.wide = !!values.wide; delete values.wide;
   model.confirmed = values;
   const confirmed = Object.fromEntries(Object.entries(values).filter(([, v]) => v));

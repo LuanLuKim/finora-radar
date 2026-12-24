@@ -6,14 +6,14 @@ from __future__ import annotations
 
 import json
 from collections import defaultdict
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from hashlib import sha256
 from pathlib import Path
 
 from backend.common.canonical import digest
-from backend.financial_intelligence import change_impact, rule_probe
+from backend.financial_intelligence import change_impact, rule_probe, scenarios
 from backend.financial_intelligence.assurance import build_cashflow, build_residual
-from backend.investigation import vnpt_hypotheses
+from backend.investigation import evidence_graph, sufficiency, vnpt_hypotheses
 from backend.investigation.evidence_planner import Document, narrow, rank_next
 from backend.shared_state.errors import VersionConflict
 
@@ -118,6 +118,108 @@ def overview(store, state: dict) -> dict:
                            is_current=row['payload']['release_id'] == release.release_id)
                       for row in store.list(ZONE, RUN, mid)],
                 decision_scope='SIMULATION_ONLY')
+
+
+# ------------------------------------------------------------------------------------------------ evidence and scenarios
+# collection -> time the record became known, name of the original it was copied from, fields the checks read
+_EVIDENCE = {
+    'sales_orders': ('order_time', None, ('order_id', 'customer_payable_vnd')),
+    'payments': ('completed_at', 'provider_txn_id', ('order_id', 'provider_txn_id', 'provider_code', 'method_code', 'status',
+                                                    'amount_vnd', 'completed_at')),
+    'settlements': ('paid_out_at', None, ('settlement_id', 'status', 'net_vnd', 'bank_reference', 'bank_account_no', 'settlement_date')),
+    'settlement_lines': (None, None, ('settlement_id', 'provider_txn_id', 'line_type', 'amount_vnd')),
+    'bank_statement': ('transaction_at', 'bank_ref', ('end_to_end_id', 'account_no', 'amount_vnd')),
+    'refunds': ('completed_at', 'provider_refund_id', ('order_id', 'provider_refund_id', 'status', 'amount_vnd')),
+}
+ORDER_LIMIT = 20
+
+
+def evidence_rows(ctx, release) -> list[evidence_graph.Row]:
+    """Source records, contract terms and open obligations of one merchant in the form the evidence checks read."""
+    mid, zone, out = ctx.merchant_id, ctx.as_of.tzinfo, []
+    for name, (known, origin, wanted) in _EVIDENCE.items():
+        for row in ctx.snapshot.records(name):
+            seen = row.get(known) if known else None
+            source = row.get(origin) if origin else None
+            out.append(evidence_graph.Row(mid, name, row.key, {k: row.get(k) for k in wanted}, f'{name}:{source or row.key}',
+                                          seen.astimezone(zone).isoformat() if seen else None))
+    for term in ctx.policy.contracts:
+        out.append(evidence_graph.Row(mid, 'contracts', term.contract_id, dict(
+            method_code=term.method_code, provider_code=term.provider_code, percent_bps=term.percent_bps,
+            fixed_fee_vnd=term.fixed_fee_vnd, effective_from=term.effective_from.isoformat(),
+            effective_to=term.effective_to.isoformat() if term.effective_to else None, commission_bps=term.commission_bps,
+            payment_fee_bps=term.payment_fee_bps, withholding_bps=term.withholding_bps), f'contracts:{term.contract_id}'))
+    residual = build_residual(release, [o.order_id for o in release.orders])
+    still_open = {(o['obligation_id'], oid) for o in residual['obligations'] for oid in o['order_ids']}
+    still_open |= {(b['code'], oid) for b in residual['batch_reviews'] for oid in b['order_ids']}
+    still_open |= {('STATUS_UNKNOWN', oid) for oid in residual['unknown_order_ids']}
+    return out + [evidence_graph.Row(mid, 'obligations', f'{key}@{oid}', dict(order_id=oid), f'obligations:{key}')
+                  for key, oid in sorted(still_open)]
+
+
+def _evidence(state: dict) -> tuple:
+    ctx = state['ctx']
+    rows, graph = evidence_rows(ctx, state['release']), evidence_graph.Graph()
+    index = evidence_graph.build(rows, ctx.as_of.isoformat())
+    return rows, index, graph, sufficiency.assess_all(index, graph)
+
+
+def evidence(state: dict) -> dict:
+    """How many orders have complete evidence, claim by claim."""
+    _, index, _, results = _evidence(state)
+    counts = {claim: dict.fromkeys(sufficiency.STATUSES, 0) for claim in sufficiency.CLAIMS}
+    for (_, _, claim), result in results.items():
+        counts[claim][result['status']] += 1
+    credit = next((r.id for r in index.rows.values() if r.kind == 'bank_statement'), None)
+    return dict(release_id=state['release'].release_id, as_of=index.as_of, orders=len(index.orders()), claims=counts,
+                ready=counts[sufficiency.READY], sample_credit_id=credit, mode='READ_ONLY')
+
+
+def incident_evidence(state: dict, incident_id: str) -> dict:
+    incident, (_, _, graph, results), mid = _incident(state, incident_id), _evidence(state), state['ctx'].merchant_id
+    shown = incident['order_ids'][:ORDER_LIMIT]
+    return dict(incident_id=incident_id, release_id=state['release'].release_id, mode='READ_ONLY', orders_total=len(incident['order_ids']),
+                orders=[dict(order_id=oid, claims={c: results[mid, oid, c] for c in sufficiency.CLAIMS},
+                             why=graph.why((mid, oid, sufficiency.READY))) for oid in shown])
+
+
+def withdraw(state: dict, row_id: str) -> dict:
+    """What would change if one record were withdrawn. The records themselves stay as they are."""
+    rows, index, graph, results = _evidence(state)
+    if not any(r.id == row_id and r.kind != 'obligations' for r in index.rows.values()):
+        raise KeyError('unknown record')
+    after = evidence_graph.build([r for r in rows if r.id != row_id], index.as_of)
+    out = sufficiency.reassess(index, after, graph, results)
+    status = lambda found, key: found[key]['status'] if key in found else None
+    return dict(row_id=row_id, mode='SIMULATION', release_id=state['release'].release_id,
+                changed=[dict(order_id=key[1], claim_id=key[2], before=status(results, key), after=status(out['results'], key))
+                         for key in out['changed'] if status(results, key) != status(out['results'], key)],
+                equals_full_scan=out['results'] == sufficiency.assess_all(after, evidence_graph.Graph()),
+                **{k: out[k] for k in ('orders_reassessed', 'orders_total', 'rows_read', 'full_rows_read')})
+
+
+def scenario(state: dict, partner_id: str, rail: str, start: date, *, percent_bps=None, due_days=None) -> dict:
+    """The report's own orders under changed terms. Orders without a capture or a known fee are left out and counted."""
+    ctx, release, flow = state['ctx'], state['release'], state['flow']
+    running = [scenarios.Terms(t.contract_id, t.provider_code, t.method_code, t.effective_from, t.effective_to, t.percent_bps,
+                               t.sla_business_days, t.cutoff_hour, t.fixed_fee_vnd) for t in ctx.policy.contracts
+               if not (t.commission_bps or t.payment_fee_bps or t.withholding_bps)]
+    paid = {}
+    for row in _fields(ctx, 'payments'):
+        if row['status'] == 'success' and row.get('completed_at') and (
+                row['order_id'] not in paid or row['completed_at'] < paid[row['order_id']]['completed_at']):
+            paid[row['order_id']] = row
+    refunds, banked = defaultdict(int), defaultdict(int)
+    for row in flow['breakdown']:
+        if row['bucket'] in ('refund', 'received'):
+            (refunds if row['bucket'] == 'refund' else banked)[row['order_id']] += row['amount_vnd'] or 0
+    counted = {row['order_id'] for row in flow['breakdown'] if row['bucket'] == 'fee'}
+    sales = [scenarios.Sale(oid, ctx.merchant_id, row['provider_code'], row['method_code'], row['amount_vnd'], row['completed_at'],
+                            banked[oid], refunds[oid]) for oid, row in paid.items() if oid in counted]
+    trial = scenarios.change_terms(running, partner_id, rail, start, percent_bps=percent_bps, due_days=due_days)
+    out = scenarios.compare(sales, running, trial, as_of=ctx.as_of.date(), holidays=ctx.policy.calendar.holidays,
+                            release_id=release.release_id)
+    return dict(out, orders_left_out=flow['orders'] - len(sales))
 
 
 # ------------------------------------------------------------------------------------------------ guarded writes

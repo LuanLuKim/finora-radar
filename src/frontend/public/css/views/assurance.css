@@ -42,6 +42,10 @@
 .vnpt-assurance input:not([type="checkbox"]) { min-height: 40px; padding: 6px 10px; font: inherit; border: 1px solid var(--edge); border-radius: 8px; }
 .vnpt-assurance table { width: 100%; border-collapse: collapse; }
 .vnpt-assurance th, .vnpt-assurance td { padding: 6px 10px; text-align: left; border-bottom: 1px solid var(--line); }
+.vnpt-assurance [data-assurance], .vnpt-assurance section { min-width: 0; }
+.vnpt-assurance .va-terms { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); align-items: end; }
+.vnpt-assurance .va-plan code { overflow-wrap: anywhere; }
+.vnpt-assurance summary { min-height: 40px; padding: 8px 0; cursor: pointer; }
 @media (max-width: 720px) {
   .vnpt-assurance { padding: 16px; }
   .vnpt-assurance .va-columns { grid-template-columns: 1fr; }

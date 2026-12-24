@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+from datetime import date
 from hashlib import sha256
 
 from backend.api.pipeline import run_pipeline
@@ -97,8 +98,25 @@ def routes(api) -> list[Route]:
     def run(state, run_id, *, query, body, principal):
         return assurance.run(store, state['ctx'].merchant_id, run_id, state['release'])
 
+    def evidence(state, *, query, body, principal):
+        return assurance.evidence(state)
+
+    def incident_evidence(state, incident_id, *, query, body, principal):
+        return assurance.incident_evidence(state, incident_id)
+
+    def withdraw(state, *, query, body, principal):
+        return assurance.withdraw(state, query.get('row', [''])[0])
+
+    def scenario(state, *, query, body, principal):
+        given = {k: query.get(k, [''])[0].strip() for k in ('partner', 'rail', 'from', 'bps', 'days')}
+        number = lambda k: int(given[k]) if given[k] else None
+        return assurance.scenario(state, given['partner'], given['rail'], date.fromisoformat(given['from']),
+                                  percent_bps=number('bps'), due_days=number('days'))
+
     base = r'/api/merchants/([^/]+)/assurance'
     return [('GET', base + '/overview', secured(overview)), ('POST', base + '/read-notice', secured(notice, 'propose', True)),
             ('POST', base + '/preview', secured(preview, 'propose', True)), ('POST', base + '/cases', secured(create, 'propose')),
             ('GET', base + '/cases/([^/]+)', secured(case)), ('GET', base + '/runs/([^/]+)', secured(run)),
-            ('GET', base + '/incidents/([^/]+)/plan', secured(plan, slow=True))]
+            ('GET', base + '/incidents/([^/]+)/plan', secured(plan, slow=True)),
+            ('GET', base + '/incidents/([^/]+)/evidence', secured(incident_evidence)), ('GET', base + '/evidence', secured(evidence)),
+            ('GET', base + '/evidence/withdraw', secured(withdraw)), ('GET', base + '/scenario', secured(scenario))]

@@ -1,12 +1,18 @@
 # Trạng thái
 
-Phát triển từ Finora `8ef0d00`. Bản này đạt 131 test Python và 13 test giao diện (24/12/2026).
+Phát triển từ Finora `8ef0d00`. Bản này đạt 182 test Python và 15 test giao diện (24/12/2026).
 
 | Mốc | Phần đã có | Còn thiếu |
 |---|---|---|
 | D1 | Bộ sinh, H1, 9 trường dòng tiền, API, màn hình | — |
 | D2 | H3, H4, đọc ảnh thông báo bằng Tesseract, có ảnh gốc để đối chiếu | SmartReader: chưa có tài liệu API và khóa, đang dùng Tesseract thay |
 | D3 | H2, hồ sơ tra soát, E6, bộ chấm, bản xuất sạch | Proposal Việt/Anh, video, đáp án duyệt tay `vnpt_gold.json` |
+
+| H5 | Đồ thị bằng chứng: vì sao có kết luận, chứng từ bị rút thì kết luận nào đổi | Lưu đồ thị giữa các phiên |
+| H6 | Năm mức đủ bằng chứng cho bốn kết luận của từng đơn | Hiện đọc biểu phí theo phần trăm và phí cố định |
+| H7 | Thử đổi phí, hạn trả trên giao dịch đã có | Phí tối thiểu, tối đa, miễn trừ |
+
+Chưa làm: cổng riêng cho cửa hàng, báo cáo tuổi nợ theo đối tác, nhiều tổ chức, tìm hồ sơ tương tự, kết nối ngân hàng thật.
 
 | Ca | Test trong `tests/backend/` |
 |---|---|
@@ -16,8 +22,14 @@ Phát triển từ Finora `8ef0d00`. Bản này đạt 131 test Python và 13 te
 | D1–D6 | `financial_intelligence/test_vnpt_probe.py` |
 | E1–E5 | `financial_intelligence/test_vnpt_cashflow.py`, giao diện: `tests/frontend/vnpt-assurance.test.mjs` |
 | E6 | `e2e/test_vnpt_flow.py` |
+| H5 | `investigation/test_vnpt_evidence_graph.py` |
+| H6 | `investigation/test_vnpt_sufficiency.py` |
+| H7 | `financial_intelligence/test_vnpt_scenarios.py` |
+| API của H5–H7, bộ đo | `api/test_vnpt_evidence_api.py`, `evaluation/test_vnpt_evidence_bench.py` |
 
 Nhập tệp từ đơn bán tới sao kê: `e2e/test_vnpt_import.py`. Đầu nối mô hình VNPT AI: `agents/test_vnpt_llm.py`, mới thử với máy chủ giả.
+
+Số đo: [EXPERIMENTS.md](EXPERIMENTS.md). So với sản phẩm khác: [COMPETITION.md](COMPETITION.md).
 
 **Điểm cần người xem lại**
 - So cách ghép trên 1.077 đơn mô phỏng: Radar đúng 1.047, sai 0, giữ lại 30. Dò theo số tiền và ngày đúng 1.074, sai 3. Dò đúng mã đúng 515.

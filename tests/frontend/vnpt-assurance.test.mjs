@@ -17,7 +17,8 @@ const overview = (mid, extra = {}) => ({ merchant_id: mid, release_id: `REL-${mi
 function load(search = '?vnpt=1', request = async () => overview('M1')) {
   const calls = [];
   const location = { search, hash: '' };
-  const ctx = vm.createContext({ window: { matchMedia: () => ({ matches: false }) }, location, URLSearchParams, crypto: globalThis.crypto });
+  const ctx = vm.createContext({ window: { matchMedia: () => ({ matches: false }) }, location, URLSearchParams, crypto: globalThis.crypto,
+    FormData: class { constructor(form) { return Object.entries(form.values); } } });
   for (const name of ['core/namespace', 'core/config', 'lib/format', 'views/assurance']) vm.runInContext(js(name), ctx, { filename: name });
   const { Finora } = ctx.window;
   Finora.api = { request: (path, options) => { calls.push({ path, options }); return request(path, options); } };
@@ -153,4 +154,45 @@ test('a case from older data stays visible and asks for a review', async () => {
   assert.match(node.innerHTML, /href="#policy-sources"/);
   view.act('tab:detect');
   assert.match(node.innerHTML, /Hồ sơ lập trên dữ liệu cũ.*Cần xem lại.*ASC-1/s);
+});
+
+test('each conclusion shows its proof and what a withdrawn record would change', async () => {
+  const claim = (status, next_action = null) => ({ status, next_action });
+  const proof = { orders_total: 1, orders: [{ order_id: 'O2', claims: { PSP_RECORDED: claim('VERIFIED'), MERCHANT_RECEIVED: claim('SUPPORTED', 'Lấy sao kê'),
+    AMOUNT_CORRECT: claim('CONFLICTING'), READY_TO_RESOLVE: claim('INSUFFICIENT') },
+    why: { complete: true, nodes: [{ id: 'claim:O2:X', kind: 'claim' }, { id: 'settlements:<b>', kind: 'settlements' }, { id: 'obligations:X', kind: 'obligations' }] } }] };
+  const gone = { changed: [{ order_id: 'O2', claim_id: 'PSP_RECORDED', before: 'VERIFIED', after: 'INSUFFICIENT' }], rows_read: 4, full_rows_read: 90, equals_full_scan: true };
+  const { view, node, calls } = load(undefined, async path => path.endsWith('/evidence') ? proof : path.includes('/withdraw') ? gone : overview('M1'));
+  await view.mount(node, 'M1');
+  view.act('tab:detect');
+  await view.act('proof:INC-1');
+  assert.match(node.innerHTML, /Ngân hàng đã nhận tiền của đơn:.*Mới có một phía.*Lấy sao kê/s);
+  assert.ok(node.innerHTML.includes('Dựa trên 1 chứng từ') && node.innerHTML.includes('Lô quyết toán <code>&lt;b&gt;</code>'));
+  assert.ok(!node.innerHTML.includes('<details open>'));
+  const waiting = view.act('drop:O2:settlements:<b>');
+  assert.ok(node.innerHTML.includes('<details open>'));       // the list stays open while the answer is on its way
+  await waiting;
+  assert.ok(node.innerHTML.includes('<details open>'));
+  assert.ok(calls.at(-1).path.endsWith('/evidence/withdraw?row=settlements%3A%3Cb%3E'));
+  assert.match(node.innerHTML, /Mô phỏng.*1 kết luận đổi.*Đọc 4 dòng thay vì 90/s);
+});
+
+test('a terms scenario is marked as a simulation and keeps the bank figure', async () => {
+  const side = (fee, net) => ({ fee_vnd: fee, net_vnd: net, due_vnd: net, not_due_vnd: 0 });
+  const answer = { status: 'OK', changed_orders: 1, orders: 2, baseline: side(100e6, 9900e6), scenario: side(120e6, 9880e6), delta: side(20e6, -20e6),
+    bank_recorded_vnd: 9900e6, assumptions: ['Không dự báo doanh số.'], orders_left_out: 0, scenario_id: 'SCN-1' };
+  let reply = answer;
+  const { view, node, calls } = load(undefined, async path => path.includes('/scenario') ? reply : overview('M1'));
+  const form = values => { view.current(); return { dataset: { vaForm: 'terms' }, values }; };
+  await view.mount(node, 'M1');
+  view.act('tab:prevent');
+  await view.submit(form({ partner: 'P01', rail: 'CARD', from: '2026-11-01', bps: '', days: '' }));
+  assert.match(node.innerHTML, /Hãy nhập phí mới/);
+  assert.ok(!calls.some(c => c.path.includes('/scenario')));
+  await view.submit(form({ partner: 'P01', rail: 'CARD', from: '2026-11-01', bps: '120', days: '' }));
+  assert.ok(calls.at(-1).path.endsWith('/scenario?partner=P01&rail=CARD&from=2026-11-01&bps=120&days='));
+  assert.match(node.innerHTML, /1\/2 đơn thay đổi.*Mô phỏng.*\+20\.000\.000 ₫.*Không dự báo doanh số/s);
+  reply = { ...answer, status: 'INSUFFICIENT', problems: [{ code: 'CALENDAR_MISSING', order_ids: ['O1'] }] };
+  await view.submit(form({ partner: 'P01', rail: 'CARD', from: '2026-11-01', bps: '', days: '3' }));
+  assert.match(node.innerHTML, /Thiếu căn cứ để tính: .*lịch làm việc/);
 });
