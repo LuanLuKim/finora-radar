@@ -145,3 +145,12 @@ test('AI suggestions are escaped, sourced and marked when the rules disagree', a
   assert.ok(node.innerHTML.includes('&lt;b&gt;vì') && node.innerHTML.includes('Căn cứ: Sao kê') && node.innerHTML.includes('Đã loại 1'));
   assert.equal(node.innerHTML.split('Quy tắc đã loại').length, 2);
 });
+
+test('a case from older data stays visible and asks for a review', async () => {
+  const { view, node } = load(undefined, async () => overview('M1', { incidents: [], cases: [
+    { case_id: 'ASC-1', incident_id: 'INC-9', title: 'Chưa đủ bằng chứng', amount_vnd: 6e6, release_id: 'REL-old', status: 'OPEN' }] }));
+  await view.mount(node, 'M1');
+  assert.match(node.innerHTML, /href="#policy-sources"/);
+  view.act('tab:detect');
+  assert.match(node.innerHTML, /Hồ sơ lập trên dữ liệu cũ.*Cần xem lại.*ASC-1/s);
+});

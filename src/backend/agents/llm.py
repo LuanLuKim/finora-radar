@@ -16,7 +16,8 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 AiMode = Literal['live', 'cached', 'off']
 ENV_PATH = Path(__file__).resolve().parents[3] / '.env'
 _CONFIG = {'AGENT_API_URL', 'AGENT_API_KEY', 'AGENT_MODEL', 'FINORA_AI_MODE', 'FINORA_AI_TIMEOUT',
-           'FINORA_DECISION2_MODE'}
+           'FINORA_DECISION2_MODE', 'AGENT_PROVIDER', 'VNPT_LLM_URL', 'VNPT_LLM_MODEL', 'VNPT_LLM_AUTHORIZATION',
+           'VNPT_LLM_TOKEN_ID', 'VNPT_LLM_TOKEN_KEY'}
 DEFAULT_AGENT_TIMEOUT = 75.0
 MAX_CALL_TIMEOUT = 45.0
 _TRANSPORT = ThreadPoolExecutor(max_workers=3, thread_name_prefix='finora-model')
@@ -116,16 +117,24 @@ class OpenAICompatibleLLM:
     @classmethod
     def from_env(cls, env_file: Path = ENV_PATH) -> OpenAICompatibleLLM | None:
         values = _settings(env_file)
+        if values.get('AGENT_PROVIDER', '').strip().casefold() == 'vnpt':
+            return VnptLLM.from_settings(values)
         if not all(values.get(key) for key in ('AGENT_API_URL', 'AGENT_API_KEY', 'AGENT_MODEL')):
             return None
         return cls(values['AGENT_API_URL'], values['AGENT_API_KEY'], values['AGENT_MODEL'])
 
     def complete(self, agent: str, messages: list[dict], tools: list[dict], *, timeout: float = MAX_CALL_TIMEOUT) -> dict:
-        body = dict(model=self.model, messages=messages, temperature=0.2, response_format={'type': 'json_object'})
+        body = self._body(messages)
         if tools:
             body['tools'] = tools
         deadline = time.monotonic() + min(timeout, MAX_CALL_TIMEOUT)
         return provider_request(self._send, body, deadline=deadline)
+
+    def _body(self, messages: list[dict]) -> dict:
+        return dict(model=self.model, messages=messages, temperature=0.2, response_format={'type': 'json_object'})
+
+    def _headers(self) -> dict[str, str]:
+        return {'Content-Type': 'application/json', 'Authorization': 'Bearer ' + self._key}
 
     def _send(self, body, deadline):
         data = json.dumps(body, ensure_ascii=False, separators=(',', ':')).encode()
@@ -133,8 +142,7 @@ class OpenAICompatibleLLM:
             remaining = deadline - time.monotonic()
             if remaining <= 0:
                 break
-            request = Request(self._url, data=data, method='POST',
-                              headers={'Content-Type': 'application/json', 'Authorization': 'Bearer ' + self._key})
+            request = Request(self._url, data=data, method='POST', headers=self._headers())
             try:
                 with build_opener(_NoRedirect()).open(request, timeout=remaining) as response:
                     message = json.loads(response.read())['choices'][0]['message']
@@ -152,3 +160,27 @@ class OpenAICompatibleLLM:
             except (ValueError, TypeError, KeyError, IndexError):
                 raise LLMError('malformed model response') from None
         raise LLMError('model unavailable or timed out')
+
+
+class VnptLLM(OpenAICompatibleLLM):
+    """VNPT AI language model: a full endpoint address and three credentials instead of one key.
+
+    The shape follows clients that earlier hackathon teams published. It has not been tried against the 2026 service,
+    so the address always comes from the environment and nothing is assumed when a setting is missing.
+    """
+
+    def __init__(self, api_url: str, authorization: str, token_id: str, token_key: str, model: str) -> None:
+        super().__init__(api_url, authorization.removeprefix('Bearer ').strip(), model)
+        self._url = api_url
+        self._token_id, self._token_key = token_id, token_key
+
+    @classmethod
+    def from_settings(cls, values: dict[str, str]) -> VnptLLM | None:
+        found = [values.get('VNPT_LLM_' + key, '').strip() for key in ('URL', 'AUTHORIZATION', 'TOKEN_ID', 'TOKEN_KEY', 'MODEL')]
+        return cls(*found) if all(found) else None
+
+    def _body(self, messages: list[dict]) -> dict:
+        return dict(model=self.model, messages=messages, temperature=0)     # JSON mode is not documented, so it is not requested
+
+    def _headers(self) -> dict[str, str]:
+        return {**super()._headers(), 'Token-id': self._token_id, 'Token-key': self._token_key}

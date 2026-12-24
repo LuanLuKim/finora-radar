@@ -29,6 +29,9 @@ Cổng bận thì script tự chọn cổng kế tiếp. Nếu chạy trên máy
    phản ví dụ chặn.
 4. Bỏ chọn, chạy lại: cần người duyệt. Quay về Dòng tiền, báo cáo gốc vẫn 470 triệu.
 
+**Nhập tệp:** ở Dòng tiền, bấm "Nhập thêm tệp…", chọn tab Dữ liệu, thả `datasets/vnpt/sao-ke-bo-sung.csv`. Quay lại Radar, tiền đã
+nhận tăng từ 470 lên 476 triệu. Thao tác này đổi dữ liệu thử, muốn về ban đầu thì chạy lại với `FINORA_DB_PATH` mới.
+
 ## Tùy chọn
 
 | Muốn | Thêm trước lệnh chạy |
@@ -38,7 +41,9 @@ Cổng bận thì script tự chọn cổng kế tiếp. Nếu chạy trên máy
 | Tắt AI | `FINORA_AI_MODE=off` |
 | Không dùng OCR | `FINORA_VNPT_OCR=fixture` |
 
+Dùng mô hình VNPT AI: đặt `AGENT_PROVIDER=vnpt` và các biến `VNPT_LLM_*` trong `.env.example`. Chưa thử với dịch vụ thật.
+
 AI đọc `AGENT_API_URL`, `AGENT_API_KEY`, `AGENT_MODEL` trong `.env`. Không có AI thì web vẫn chạy đủ, trừ phần gợi ý.
 
-**Chạy test:** `.venv/bin/python -B -m pytest -q tests/backend` và `node --test tests/frontend/*.test.mjs`. **Đo OCR:** `python -B -m scripts.vnpt.ocr_bench`.
+**Chạy test:** `.venv/bin/python -B -m pytest -q tests/backend` và `node --test tests/frontend/*.test.mjs`. **Đo OCR:** `python -B -m scripts.vnpt.ocr_bench`. **So cách ghép:** `python -B -m scripts.vnpt.compare`.
 Chưa chạy thử trên Windows.

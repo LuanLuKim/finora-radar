@@ -1,6 +1,6 @@
 # Trạng thái
 
-Phát triển từ Finora `8ef0d00`. Bản này đạt 126 test Python và 12 test giao diện (24/12/2026).
+Phát triển từ Finora `8ef0d00`. Bản này đạt 131 test Python và 13 test giao diện (24/12/2026).
 
 | Mốc | Phần đã có | Còn thiếu |
 |---|---|---|
@@ -17,7 +17,10 @@ Phát triển từ Finora `8ef0d00`. Bản này đạt 126 test Python và 12 te
 | E1–E5 | `financial_intelligence/test_vnpt_cashflow.py`, giao diện: `tests/frontend/vnpt-assurance.test.mjs` |
 | E6 | `e2e/test_vnpt_flow.py` |
 
+Nhập tệp từ đơn bán tới sao kê: `e2e/test_vnpt_import.py`. Đầu nối mô hình VNPT AI: `agents/test_vnpt_llm.py`, mới thử với máy chủ giả.
+
 **Điểm cần người xem lại**
+- So cách ghép trên 1.077 đơn mô phỏng: Radar đúng 1.047, sai 0, giữ lại 30. Dò theo số tiền và ngày đúng 1.074, sai 3. Dò đúng mã đúng 515.
 - A3: engine ghi khoản thu phí thấp hơn hợp đồng là "chưa giải thích được", không phải nghĩa vụ trả lại đối tác.
 - B5: planner trả UNKNOWN khi hai phụ lục mâu thuẫn. Chưa có luồng trình duyệt riêng cho trường hợp này.
 - Gemma thử 4 ca, lặp 3 lần: nguyên nhân đúng luôn có mặt, 2 ca kèm một gợi ý sai. Mẫu quá nhỏ để kết luận.

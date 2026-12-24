@@ -8,7 +8,26 @@
 | Dữ liệu demo, dev, holdout | Tự sinh từ seed 44 | Không đọc dữ liệu Hack4Biz |
 | Thông báo mẫu `datasets/vnpt/notice.*` | Nhóm tự soạn | Ảnh do máy dựng, không phải bản scan thật |
 | Đọc ảnh thông báo | Tesseract và mô hình `vie` của tessdata_fast (Apache-2.0), tesserocr (MIT) | Chạy trên máy, thay cho VNPT SmartReader |
-| Gemma `gemma-4-26b` | Máy chủ của trường UIT | Gợi ý tham khảo, tắt được |
+| Gemma `gemma-4-26b` | Máy chủ của trường UIT | Mô hình Gemma 4 theo Apache-2.0. Gợi ý tham khảo, tắt được |
 
 `BTC_PROFILE` trong code là tên định dạng 18 bảng còn lại từ dự án cũ, không phải dữ liệu.
 Dữ liệu mở dự kiến dùng sau: UCI Online Retail II, trang UCI ghi CC BY 4.0. Chưa tải và chưa dùng.
+
+## Giấy phép phần mềm bên thứ ba
+
+Kiểm tra ngày 24/12/2026. Tất cả đều cho phép dùng thương mại.
+
+| Thành phần | Dùng để | Giấy phép |
+|---|---|---|
+| openpyxl, et-xmlfile | Đọc Excel | MIT |
+| pypdf, pypdfium2 | Đọc PDF | BSD-3-Clause, Apache-2.0 |
+| defusedxml | Đọc XML an toàn | PSF |
+| cryptography | Mã hóa bản sao lưu | Apache-2.0 hoặc BSD-3-Clause |
+| tesserocr, Tesseract, mô hình `vie` | OCR tiếng Việt | MIT, Apache-2.0 |
+| Pillow, numpy, opencv-python-headless | Xử lý ảnh | MIT-CMU, BSD-3-Clause và các giấy phép mở kèm theo, Apache-2.0 |
+| Be Vietnam Pro, Plus Jakarta Sans | Font giao diện | SIL OFL 1.1. Dùng trong sản phẩm được, không bán riêng font |
+| Gemma 4 | Gợi ý nguyên nhân | Apache-2.0 |
+| pytest, PyYAML, Playwright | Chỉ dùng khi kiểm thử | MIT, MIT, Apache-2.0 |
+
+Mã Finora cũ còn đầu nối tùy chọn tới Gemini và GPT, là dịch vụ có điều khoản riêng. Radar không dùng chúng.
+Đầu nối VNPT AI do nhóm tự viết. Thông tin về dạng API lấy từ mã công khai của các đội trước, không chép mã của họ.

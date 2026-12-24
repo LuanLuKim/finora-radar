@@ -42,7 +42,7 @@ def problems(paths: list[Path], root: Path) -> list[str]:
     out = []
     for path in paths:
         name = path.relative_to(root).as_posix()
-        if path.suffix in DATA:
+        if path.suffix in DATA and not name.startswith('datasets/vnpt/'):
             out.append(f'data file: {name}')
         try:
             text = path.read_text(encoding='utf-8-sig')

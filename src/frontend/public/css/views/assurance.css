@@ -8,6 +8,7 @@
 .vnpt-assurance ul { margin: 0; padding: 0; list-style: none; }
 .vnpt-assurance .va-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0; }
 .vnpt-assurance button { min-height: 40px; padding: 8px 14px; font: inherit; color: var(--ink); cursor: pointer; background: var(--surface); border: 1px solid var(--edge); border-radius: 10px; }
+.vnpt-assurance a.va-button { display: inline-block; padding: 9px 14px; color: var(--ink); text-decoration: none; background: var(--surface); border: 1px solid var(--edge); border-radius: 10px; }
 .vnpt-assurance button:hover { border-color: var(--border-hover); }
 .vnpt-assurance button:focus-visible, .vnpt-assurance input:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .vnpt-assurance button:disabled { cursor: wait; opacity: .6; }

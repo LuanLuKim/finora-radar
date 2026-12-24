@@ -50,6 +50,7 @@ function summary(flow) {
       <div class="va-gap"><span>Chênh lệch cần giải thích</span><strong>${vnd(gap)}</strong></div>
     </div>
     ${flow.is_complete ? '' : `<p class="va-note va-warn" role="status">Báo cáo chưa đủ dữ liệu: ${flow.reason_codes.map(c => esc(why(c))).join(', ') || 'chưa rõ lý do'}.</p>`}
+    <p><a class="va-button" href="#policy-sources">Nhập thêm tệp bán hàng, cổng thanh toán hoặc sao kê</a></p>
     <h3>Khoản chênh gồm những gì</h3>
     <ul class="va-list">${['fee', 'refund', 'pending', 'outstanding', 'unverified'].map(row).join('')}</ul>
     <dl class="va-facts"><div><dt>Phải nhận sau phí và hoàn</dt><dd>${vnd(flow.expected_net_vnd)}</dd></div>
@@ -99,7 +100,10 @@ function aiView(id, plan) {
 }
 
 function incidents(data) {
-  if (!data.incidents.length) return '<p class="va-note">Không có khoản nào cần xử lý.</p>';
+  const older = data.cases.filter(c => c.release_id !== data.release_id);
+  const past = older.length ? `<h3>Hồ sơ lập trên dữ liệu cũ</h3><p class="va-note">Dữ liệu đã được bổ sung sau khi lập. Hãy xem lại trước khi kết luận.</p>
+    <ul class="va-list">${older.map(c => `<li class="va-incident">${esc(c.title)} <strong>${vnd(c.amount_vnd)}</strong> ${tag('Cần xem lại', 'warn')} ${esc(c.case_id)}</li>`).join('')}</ul>` : '';
+  if (!data.incidents.length) return `<p class="va-note">Không có khoản nào cần xử lý.</p>${past}`;
   const cases = new Map(data.cases.filter(c => c.release_id === data.release_id).map(c => [c.incident_id, c]));
   return data.incidents.map(item => {
     const found = cases.get(item.incident_id), file = found && model.files[found.case_id];
@@ -109,7 +113,7 @@ function incidents(data) {
       ${found ? `<p>${tag(STATUS[found.status] || found.status, 'info')} Hồ sơ ${esc(found.case_id)} <button type="button" class="va-button" data-va="case:${esc(found.case_id)}">Xem hồ sơ</button></p>` :
         `<button type="button" class="va-button va-primary" data-va="open:${esc(item.incident_id)}" ${model.busy ? 'disabled' : ''}>Lập hồ sơ tra soát</button>`}
       ${file ? caseView(file) : ''}${item.batch_id ? planView(item.incident_id) : ''}</article>`;
-  }).join('');
+  }).join('') + past;
 }
 
 function caseView(file) {
