@@ -450,6 +450,8 @@ def make_handler(api: FinoraApi, quiet: bool = False):
             if path.endswith(('/policy/extract', '/policy/sources')) or (
                     '/policy/sources/' in path and path.endswith(('/corrections','/draft','/review'))):
                 maximum = 3 * 1024 * 1024
+            elif '/assurance/mei/cases/' in path and path.endswith(('/sources', '/receipts')):
+                maximum = 7 * 1024 * 1024          # one table of 2 MB or one photo of 5 MB, as base64
             elif '/source-import/' in path:
                 maximum = 8 * 1024 * 1024
             if not 0 <= size <= maximum:

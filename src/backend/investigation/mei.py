@@ -134,7 +134,7 @@ def observe(index: Index, complaint: Complaint, source: str, txns: tuple[str, ..
         current = [s for s in states if datetime.fromisoformat(s.fields['synced_to']) >= need]
     if spec.answers == 'charges':
         rows = [r for r in find(spec.kind, 'account', complaint.account) if r.fields['amount_vnd'] == complaint.amount_vnd and any(
-            abs(datetime.fromisoformat(r.fields['at']) - datetime.fromisoformat(at)) <= WINDOW for _, at, _ in complaint.notices)]
+            abs(datetime.fromisoformat(r.fields['at']) - datetime.fromisoformat(at)) <= WINDOW for _, at, _ in complaint.notices) and r.fields.get('status') != 'failed']
     else:
         rows = [r for txn in txns for r in find(spec.kind, 'txn_id', txn)]
         if source == 'ALLOCATION':
@@ -206,6 +206,10 @@ def judge(complaint: Complaint, seen: list[dict], *, cross_check: bool = False) 
     tried = {o['source'] for o in seen}
     if not links or (cross_check and not {'ALLOCATION', 'INVOICES'} <= tried):
         return done(needs='links')
+    split = [r for s in links for t in left for r in good[s]['rows'] if r.fields['txn_id'] == t and r.fields['invoice_id'] != links[s][t].fields['invoice_id']]
+    if split:                                        # one entry shared between bills is outside what these rules can decide
+        conflict += [r for s in links for r in good[s]['rows'] if r.fields['txn_id'] in {x.fields['txn_id'] for x in split}]
+        return done(needs='conflict')
     bills = [{t: rows[t].fields['invoice_id'] for t in left} for rows in links.values()]
     if any(b != bills[0] for b in bills):
         conflict += [rows[t] for rows in links.values() for t in left]
@@ -237,15 +241,17 @@ _NEEDS = {'charges': 'số lần thu', 'reversal': 'trạng thái hoàn, đảo'
 
 
 def _missing(complaint: Complaint, result: dict, seen: list[dict]) -> list[dict]:
-    if result['verdict'] or result['needs'] not in _NEEDS:
+    if result['verdict'] or result['needs'] is None:
         return []
+    clash = result['needs'] == 'conflict'
+    needs = result['needs'] if not clash else 'links' if result['charged_times'] is not None else 'charges'
     month = f'{complaint.period[5:]}/{complaint.period[:4]}'
     tried = {o['source']: o['status'] for o in seen}
     because = {STALE: 'bản đang có thuộc kỳ khác', LAGGING: 'chưa cập nhật tới thời điểm giao dịch', EMPTY: 'thiếu dòng của giao dịch này',
-               UNAVAILABLE: 'chưa có', None: 'chưa đọc'}
+               UNAVAILABLE: 'chưa có', None: 'chưa đọc', OK: 'đang mâu thuẫn, cần bên cung cấp xác nhận lại'}
     return [dict(source=name, title=s.title, provider=s.provider, status=tried.get(name),
                  ask=f'{s.title} kỳ {month} để xác định {_NEEDS[s.answers]}', why=because.get(tried.get(name), 'chưa dùng được'))
-            for name, s in SOURCES.items() if s.answers == result['needs']]
+            for name, s in SOURCES.items() if s.answers == needs]
 
 
 # ------------------------------------------------------------------------------------------------------- choosing

@@ -1,10 +1,10 @@
 # Trạng thái
 
-Phát triển từ Finora `8ef0d00`. Bản này đạt 214 test Python và 21 test giao diện (24/12/2026).
+Phát triển từ Finora `8ef0d00`. Bản này đạt 237 test Python và 24 test giao diện (24/12/2026).
 
 | Mốc | Phần đã có | Còn thiếu |
 |---|---|---|
-| **MEI** (chính) | Điều tra khiếu nại hai thông báo trừ tiền: chọn nguồn, dừng khi đủ, giữ mở, nhận chứng từ muộn, bài học có thử và tạm dừng | Tự nhập khiếu nại, đính kèm biên nhận, bảng chấm riêng AI và chuyên viên |
+| **MEI** (chính) | Điều tra khiếu nại hai thông báo trừ tiền: lập khiếu nại, nạp 5 loại nguồn, đọc biên nhận, chọn nguồn, dừng khi đủ, giữ mở, nhận chứng từ muộn, bài học có thử và tạm dừng, chuyển hồ sơ, xác minh độc lập, bảng chấm | SmartReader thật, tự lấy dữ liệu từ hệ thống nguồn, một giao dịch trả nhiều hóa đơn, đo thời gian với chuyên viên thật |
 | D1 | Bộ sinh, H1, 9 trường dòng tiền, API, màn hình | — |
 | D2 | H3, H4, đọc ảnh thông báo bằng Tesseract, có ảnh gốc để đối chiếu | SmartReader: chưa có tài liệu API và khóa, đang dùng Tesseract thay |
 | D3 | H2, hồ sơ tra soát, E6, bộ chấm, bản xuất sạch | Proposal Việt/Anh, video, đáp án duyệt tay `vnpt_gold.json` |
@@ -16,7 +16,7 @@ Chưa làm: cổng riêng cho cửa hàng, báo cáo tuổi nợ theo đối tá
 
 | Ca | Test trong `tests/backend/` |
 |---|---|
-| MEI | `investigation/test_vnpt_mei.py`, `api/test_vnpt_mei_api.py`, `evaluation/test_vnpt_mei_bench.py`, giao diện: `tests/frontend/vnpt-complaints.test.mjs` |
+| MEI | `investigation/test_vnpt_mei.py`, `api/test_vnpt_mei_api.py`, `api/test_vnpt_mei_cases_api.py`, `policy_catalog/test_vnpt_receipt.py`, `evaluation/test_vnpt_mei_bench.py`, giao diện: `tests/frontend/vnpt-complaints.test.mjs` |
 | A1–A6 | `financial_intelligence/test_vnpt_residual.py` |
 | B1–B6 | `investigation/test_vnpt_planner.py` |
 | C1–C6 | `financial_intelligence/test_vnpt_impact.py` |

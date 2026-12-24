@@ -68,4 +68,5 @@
 .vnpt-assurance .mei-steps > li { padding: 8px 0; border-bottom: 1px solid var(--line); }
 .vnpt-assurance select { width: 100%; min-height: 40px; padding: 6px 10px; font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--edge); border-radius: 8px; }
 .vnpt-assurance select:focus-visible, .vnpt-assurance summary:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.vnpt-assurance .mei-scores { margin-bottom: 16px; overflow-x: auto; }
 @media (max-width: 900px) { .vnpt-assurance .mei, .vnpt-assurance .mei-answers { grid-template-columns: minmax(0, 1fr); } }

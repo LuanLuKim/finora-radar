@@ -93,13 +93,20 @@ def read_table(item):
         raw = base64.b64decode(item['data'], validate=True)
     except (KeyError, TypeError, ValueError) as exc:
         raise ValueError('Thiếu tệp hoặc dữ liệu tệp không hợp lệ.') from exc
+    headers, rows, sheets = table_of(raw, item.get('sheet'))
+    if len(matches('merchant_id', LABELS['merchant_id'], headers)) > 1:
+        raise ValueError('Có nhiều cột mã cửa hàng. Kiểm tra và giữ một cột định danh duy nhất.')
+    return headers, rows, sheets
+
+
+def table_of(raw, sheet=None):
     if not 0 < len(raw) <= MAX_FILE_BYTES:
         raise ValueError('Mỗi tệp phải có dữ liệu và không vượt quá 2 MB.')
     sheets = []
     if raw.startswith(b'PK'):
         book = read_sheets(raw)
         sheets = list(book)
-        page = item.get('sheet') or sheets[0]
+        page = sheet or sheets[0]
         if page not in book:
             raise ValueError('Trang tính không còn trong tệp.')
         rows = book[page]
@@ -123,8 +130,6 @@ def read_table(item):
         headers.pop()
     if not headers or any(not h or len(h)>100 for h in headers) or len(set(headers)) != len(headers):
         raise ValueError('Tên cột phải khác nhau, không trống và tối đa 100 ký tự.')
-    if len(matches('merchant_id', LABELS['merchant_id'], headers)) > 1:
-        raise ValueError('Có nhiều cột mã cửa hàng. Kiểm tra và giữ một cột định danh duy nhất.')
     if any(any(row[len(headers):]) for row in rows[1:]):
         raise ValueError('Có ô dữ liệu chưa có tiêu đề.')
     # A header-only export can attest a quiet period, but only with explicit confirmation at preview.

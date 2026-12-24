@@ -16,6 +16,7 @@ const ANSWER = {
   TWO_OBLIGATIONS: 'Không. Hai lần thu là cho hai khoản phải trả khác nhau.',
   REVERSED: 'Từng thu hai lần, nhưng một lần đã được hoàn.',
 };
+const STATE = { NEW: 'Mới', IN_PROGRESS: 'Đang đọc', ANSWERED: 'Có kết luận', WAITING_EVIDENCE: 'Chờ chứng từ', HANDED_OVER: 'Đã chuyển', VERIFIED: 'Đã xác minh' };
 const STOP = {
   ENOUGH_EVIDENCE: 'Đã đủ bằng chứng. Đọc thêm chỉ tốn chi phí.', CONFLICT: 'Các nguồn mâu thuẫn. Cần người kiểm tra, hệ thống không tự chọn bên nào.',
   NO_SOURCE_LEFT: 'Không còn nguồn nào dùng được ở thời điểm này.', BUDGET_EXHAUSTED: 'Đã hết ngân sách đọc cho hồ sơ này.',
@@ -27,12 +28,12 @@ const LESSON = { PROPOSED: ['Mới đề xuất', 'neutral'], PASSED: ['Thử đ
   SUSPENDED: ['Tạm dừng', 'danger'] };
 const AI_OFF = { MODEL_OFF: 'AI đang tắt trên máy chủ.', NOTHING_READ: 'Hãy điều tra trước khi hỏi AI.', MODEL_NOT_CONFIGURED: 'Máy chủ chưa cấu hình mô hình AI.' };
 
-const fresh = () => ({ data: null, error: '', open: '', file: null, cross: false, replay: null, ai: null, sent: '' });
+const fresh = () => ({ data: null, error: '', open: '', file: null, cross: false, replay: null, ai: null, sent: '', problem: '', adding: false });
 const short = (verdict, stop) => verdict ? tag(...SHORT[verdict]) : stop === 'CONFLICT' ? tag('Nguồn mâu thuẫn', 'danger') : tag(stop ? 'Còn mở' : 'Chưa điều tra', stop ? 'warn' : 'neutral');
 
 function cases(m, busy) {
   return `<ul class="mei-cases">${m.data.cases.map(c => `<li><button type="button" data-va="mei:open:${esc(c.case_id)}" aria-pressed="${m.open === c.case_id}" ${busy ? 'disabled' : ''}>
-    <strong>${esc(c.case_id)}</strong> ${short(c.verdict, c.stop_reason)}<small>${vnd(c.amount_vnd)}, hai thông báo cách ${c.gap_seconds} giây, đối tác ${esc(c.partner_id)}</small></button></li>`).join('')}</ul>`;
+    <strong>${esc(c.case_id)}</strong> ${short(c.verdict, c.stop_reason)}<small>${vnd(c.amount_vnd)}, hai thông báo cách ${c.gap_seconds} giây, đối tác ${esc(c.partner_id)}${STATE[c.status] ? `. ${STATE[c.status]}` : ''}</small></button></li>`).join('')}</ul>`;
 }
 
 function answers(run, names) {
@@ -77,15 +78,71 @@ function model(m, names, busy) {
     `<ul>${m.ai.suggestions.map(s => `<li><strong>${esc(names[s.hypothesis_id])}</strong>. ${esc(s.reason)} <small>Căn cứ: ${s.evidence_ids.map(esc).join(', ')}</small></li>`).join('') || '<li>AI thấy chưa đủ để gợi ý.</li>'}</ul>`}</div>`;
 }
 
+const OCR = { local: 'OCR đọc từ ảnh', live: 'SmartReader', fixture: 'Bản nhập sẵn, chưa qua OCR', typed: 'Nhập tay' };
+const select = (name, items, empty) => `<select name="${name}">${empty ? `<option value="">${empty}</option>` : ''}${Object.entries(items).map(([k, v]) => `<option value="${esc(k)}">${esc(v)}</option>`).join('')}</select>`;
+const save = (text, busy) => `<button class="va-button" ${busy ? 'disabled' : ''}>${text}</button>`;
+const clock = (name, value = '') => `<input type="datetime-local" step="1" name="${name}" value="${esc(value.slice(0, 19))}">`;
+
+function newCase(busy) {
+  return `<h2>Khiếu nại mới</h2><form data-va-form="mei-new"><label>Tiêu đề<input name="title" maxlength="120" value="Một hóa đơn, hai thông báo trừ tiền"></label>
+    <label>Số tiền mỗi thông báo (đồng)<input name="amount" inputmode="numeric" required></label><label>Tài khoản hoặc ví của khách<input name="account" maxlength="60" required></label>
+    <label>Mã đối tác thanh toán<input name="partner_id" maxlength="20" required></label>
+    ${[1, 2].map(i => `<label>Thông báo ${i}, lúc${clock(`at${i}`)}</label><label>Mã giao dịch trên thông báo ${i}, nếu có<input name="ref${i}" maxlength="60"></label>`).join('')}
+    ${save('Lập khiếu nại', busy)}</form>`;
+}
+
+function sources(m, busy) {
+  const rows = m.file.sources || [];
+  return `<details><summary>Dữ liệu các nguồn (${rows.length} tệp đã nạp)</summary>${rows.length ? `<ul class="mei-steps">${rows.map(t => `<li><strong>${esc(t.title)}</strong>, bản ${t.version_no}, ${t.row_count} dòng
+      <small>${esc(t.file_name)}, ${t.period ? `kỳ ${esc(t.period)}` : `dữ liệu tới ${time(t.synced_to)}`}, nạp lúc ${time(t.at)}</small></li>`).join('')}</ul>` : ''}
+    <p class="va-note">Tệp CSV hoặc Excel. Bản mới thay bản cũ cho lần điều tra sau, lần trước vẫn giữ nguyên.</p>
+    <form data-va-form="mei-source"><label>Nguồn${select('source', m.data.sources)}</label><label>Tệp<input type="file" name="file" accept=".csv,.xlsx" required></label>
+      <label>Dữ liệu cập nhật tới (mọi nguồn trừ bảng phân bổ)${clock('synced_to')}</label><label>Kỳ của bảng phân bổ, ví dụ 11/2026<input name="period" maxlength="7"></label>${save('Nạp tệp', busy)}</form>
+    <p>Tệp mẫu: ${Object.entries(m.data.sources).map(([k, v]) => button(`template:${k}`, v, busy)).join(' ')}</p></details>`;
+}
+
+function receipts(m, busy) {
+  const rows = m.file.receipts || [];
+  return `<details${rows.some(r => !r.confirmed) ? ' open' : ''}><summary>Biên nhận (${rows.length})</summary><p class="va-note">Biên nhận chỉ giúp nối thông báo với mã giao dịch, không chứng minh được đã thu hai lần.</p>
+    ${rows.map(r => `<div class="va-plan"><p>${tag(OCR[r.mode] || r.mode, ['local', 'live'].includes(r.mode) ? 'good' : 'warn')} ${r.confirmed ? r.confirmed.matches ? tag('Khớp khiếu nại', 'good') : tag('Không khớp khiếu nại, không dùng', 'warn') : 'Hãy so với ảnh gốc rồi xác nhận.'}</p>
+      ${r.confirmed ? `<p>${vnd(r.confirmed.fields.amount_vnd)}, ${time(r.confirmed.fields.at)}, mã ${esc(r.confirmed.fields.txn_ref)}</p>` : `<form data-va-form="mei-confirm:${esc(r.receipt_id)}">
+        <label>Số tiền<input name="amount" inputmode="numeric" required value="${esc(r.fields.amount_vnd ?? '')}"></label><label>Thời điểm${clock('at', r.fields.at || '')}</label>
+        <label>Mã giao dịch<input name="txn_ref" maxlength="60" required value="${esc(r.fields.txn_ref || '')}"></label>${save('Xác nhận', busy)}</form>`}</div>`).join('')}
+    <form data-va-form="mei-receipt"><label>Ảnh PNG hoặc JPG<input type="file" name="file" accept="image/png,image/jpeg" required></label>${save('Đọc ảnh', busy)}</form>
+    ${m.file.has_sample ? button('sample:', 'Đọc ảnh mẫu', busy) : ''} ${button('typed:', 'Nhập tay', busy)}</details>`;
+}
+
+function outcome(m, names, busy) {
+  const f = m.file, checks = f.verifications || [], sent = f.handoffs || [];
+  return `<details><summary>Chuyển hồ sơ và xác minh</summary>${button('dossier:', 'Tải hồ sơ', busy)}
+    ${sent.map(h => `<p>Đã ghi nhận chuyển cho ${esc(h.to)}, dựa trên lần ${h.run}. Hệ thống không tự gửi ra ngoài.</p>`).join('')}
+    <form data-va-form="mei-handoff"><label>Chuyển cho<input name="to" maxlength="80" required></label><label>Ghi chú<input name="note" maxlength="500"></label>${save('Ghi nhận chuyển', busy)}</form>
+    <h4>Kết quả xác minh độc lập</h4>${checks.map(v => `<p>${v.verdict ? esc(names[v.verdict]) : 'Đã rút xác minh'}. ${esc(m.data.basis[v.basis])}, ${esc(v.reference)} ${v.independent ? tag('Độc lập', 'good') : tag('Người xác minh đã nêu ý kiến, không tính', 'warn')}</p>`).join('')}
+    <form data-va-form="mei-verify"><label>Kết quả đúng là${select('verdict', names, 'Rút xác minh trước đó')}</label><label>Căn cứ${select('basis', m.data.basis)}</label>
+      <label>Số hoặc mã văn bản<input name="reference" minlength="3" maxlength="120" required></label><label>Ghi chú<input name="note" maxlength="500"></label>${save('Lưu xác minh', busy)}</form></details>`;
+}
+
+function scores(m) {
+  const s = m.data.scores;
+  if (!s) return '';
+  const say = v => v ? esc(SHORT[v][0]) : 'Không có';
+  return `<details class="mei-scores"><summary>Bảng chấm (${s.cases} ca đã xác minh)</summary>${s.cases ? `<dl class="va-facts"><div><dt>AI đúng ngay lần đầu</dt><dd>${s.ai_first_right}/${s.cases}</dd></div>
+      <div><dt>AI đúng ở lần cuối</dt><dd>${s.ai_last_right}/${s.cases}</dd></div><div><dt>Chuyên viên đúng</dt><dd>${s.person_right}/${s.person_given}</dd></div>
+      <div><dt>AI và người cùng sai</dt><dd>${s.both_wrong}</dd></div><div><dt>Chi phí đọc mỗi ca đúng</dt><dd>${s.cost_per_correct ?? 'Chưa tính được'}</dd></div></dl>
+    <table><thead><tr><th>Ca</th><th>Đã xác minh</th><th>AI lần đầu</th><th>AI lần cuối</th><th>Chuyên viên</th></tr></thead><tbody>${s.rows.map(r => `<tr><td>${esc(r.case_id)}</td><td>${say(r.verified)}</td><td>${say(r.ai_first)}</td><td>${say(r.ai_last)}</td><td>${say(r.person)}</td></tr>`).join('')}</tbody></table>` :
+    '<p>Chưa có ca nào được xác minh độc lập nên chưa chấm được.</p>'}<p class="va-note">${s.unverified} ca đã điều tra nhưng chưa xác minh, không tính đúng sai.</p></details>`;
+}
+
 function detail(m, busy) {
   const f = m.file, run = f.runs.at(-1), row = m.data.cases.find(c => c.case_id === m.open), names = m.data.hypotheses, c = f.complaint;
   return `<h2>${esc(c.title)}</h2><ul class="mei-notices">${c.notices.map(([id, at]) => `<li>Trừ <strong>${vnd(c.amount_vnd)}</strong><small>${time(at)}, thông báo ${esc(id)}</small></li>`).join('')}</ul>
+    ${m.problem ? `<p class="va-note va-danger" role="alert">${esc(m.problem)}</p>` : ''}
     <div class="va-tabs">${button(`run:${m.open}`, run ? 'Điều tra lại' : 'Điều tra giao dịch', busy, true)}${!run || run.stop_reason === 'WAITING' ? button(`step:${m.open}`, 'Đọc từng nguồn', busy) : ''}
       ${run && row?.can_wait ? button(`later:${m.open}`, 'Nhận chứng từ bổ sung', busy) : ''}
       <button type="button" class="va-button" data-va="mei:cross:" aria-pressed="${m.cross}">Bắt buộc hai nguồn: ${m.cross ? 'bật' : 'tắt'}</button></div>
     ${!run ? '<p class="va-note">Chưa đọc nguồn nào. Finora sẽ chọn từng nguồn và dừng khi đủ bằng chứng.</p>' : `
       ${run.refutes ? `<p class="va-note va-warn" role="status">Chứng từ mới cho kết quả khác. Lần này thay cho lần ${run.refutes}.${run.suspended.length ? ' Bài học dựa trên nguồn sai đã tạm dừng.' : ''}${run.review_cases.length ? ` Nên xem lại: ${run.review_cases.map(esc).join(', ')}.` : ''}</p>` : ''}
-      ${answers(run, names)}${trail(run, names)}${model(m, names, busy)}${history(m, busy)}${opinion(m, names, busy)}`}`;
+      ${answers(run, names)}${trail(run, names)}${model(m, names, busy)}${history(m, busy)}${opinion(m, names, busy)}`}${sources(m, busy)}${receipts(m, busy)}${run ? outcome(m, names, busy) : ''}`;
 }
 
 function lessons(m, busy) {
@@ -99,10 +156,83 @@ function lessons(m, busy) {
 function html(m, busy) {
   if (m.error) return `<p class="va-note va-danger" role="alert">${esc(m.error)} <button type="button" class="va-button" data-va="reload">Tải lại</button></p>`;
   if (!m.data) return '<p class="va-note" role="status">Đang tải khiếu nại…</p>';
-  if (!m.data.cases.length) return '<p class="va-note">Cửa hàng này chưa có khiếu nại nào.</p>';
-  return `<div class="mei"><aside><h3>Khiếu nại</h3>${cases(m, busy)}<p class="va-note">Thứ tự đọc học từ ${m.data.learned_from} ca đã xác minh. ${tag('Dữ liệu mô phỏng', 'warn')}</p>${lessons(m, busy)}</aside>
-    <div class="mei-file">${m.file ? detail(m, busy) : '<p class="va-note">Chọn một khiếu nại. Các ca trông giống nhau nhưng bằng chứng khác nhau.</p>'}</div></div>`;
+  return `<div class="mei"><aside><h3>Khiếu nại</h3>${button('new:', 'Lập khiếu nại mới', busy)}${cases(m, busy)}<p class="va-note">Thứ tự đọc học từ ${m.data.learned_from} ca đã xác minh. ${tag('Dữ liệu mô phỏng', 'warn')}</p>${lessons(m, busy)}</aside>
+    <div class="mei-file">${scores(m)}${m.adding ? `${m.problem ? `<p class="va-note va-danger" role="alert">${esc(m.problem)}</p>` : ''}${newCase(busy)}` : m.file ? detail(m, busy) : '<p class="va-note">Chọn một khiếu nại. Các ca trông giống nhau nhưng bằng chứng khác nhau.</p>'}</div></div>`;
 }
 
-Finora.views.complaints = { fresh, html };
+// ------------------------------------------------------------------ actions. `io` is given by views/assurance.
+const url = (id, tail = '') => `/mei/cases/${encodeURIComponent(id)}${tail}`;
+const instant = value => value ? `${value.length === 16 ? `${value}:00` : value}+07:00` : '';
+const amount = value => { const text = String(value).replace(/[.,\s]|đ|₫/g, ''); return /^\d+$/.test(text) ? Number(text) : null; };
+async function base64(file) {
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  let text = '';
+  for (let i = 0; i < bytes.length; i += 32768) text += String.fromCharCode(...bytes.subarray(i, i + 32768));
+  return btoa(text);
+}
+function download(name, text) {
+  const link = document.createElement('a'), blob = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }));
+  link.href = blob; link.download = name; link.click();
+  setTimeout(() => URL.revokeObjectURL(blob), 1000);
+}
+
+/** Write, then show the case and the list as the server has them. */
+async function write(io, id, tail, payload, done = () => {}) {
+  const { m } = io;
+  m.problem = '';
+  let ok = false;
+  await io.send(tail, payload, answer => { ok = true; done(answer); }, error => { m.problem = io.message(error); });
+  if (!ok || !io.current()) return;
+  const open = id || m.open;
+  if (open) await io.ask(url(open), undefined, answer => { Object.assign(m, { open, file: answer }); }, error => { m.problem = io.message(error); });
+  if (io.current()) return io.refresh();
+}
+
+async function act(name, id, io) {
+  const { m } = io, failed = error => { m.problem = io.message(error); };
+  if (name === 'cross') { m.cross = !m.cross; return io.draw(); }
+  if (name === 'new') { Object.assign(m, { adding: true, problem: '' }); return io.draw(); }
+  if (name === 'template') return download(`mau-${id.toLowerCase()}.csv`, `\ufeff${m.data.templates[id]}`);
+  if (name === 'open') return io.ask(url(id), undefined, answer => { Object.assign(m, { open: id, file: answer, adding: false, replay: null, ai: null, sent: '', problem: '' }); }, failed);
+  if (name === 'replay') return io.ask(url(m.open, `?replay=${encodeURIComponent(id)}`), undefined, answer => { m.replay = answer.replay; }, failed);
+  if (name === 'ai') return io.ask(url(id, '/model'), undefined, answer => { m.ai = answer; }, failed);
+  if (name === 'dossier') return io.ask(url(m.open, '/dossier'), undefined, answer => download(answer.file_name, answer.text), failed);
+  if (name === 'sample' || name === 'typed') return write(io, m.open, url(m.open, '/receipts'), { [name]: true });
+  if (['shadow', 'activate', 'suspend'].includes(name)) return write(io, '', `/mei/lessons/${encodeURIComponent(id)}/${name}`, {});
+  const last = m.file.runs.at(-1), read = last?.stop_reason === 'WAITING' ? last.steps.length : 0;
+  // The step count comes from the server's last answer, so a repeated click never skips a source.
+  return write(io, id, url(id, '/run'), { cross_check: m.cross, ...(name === 'step' && { steps: read + 1 }), ...(name === 'later' && { later: true }) },
+    () => { m.ai = null; m.sent = ''; m.replay = null; });
+}
+
+async function submit(kind, v, io) {
+  const { m } = io, stop = text => { m.problem = text; io.draw(); }, [form, id] = kind.split(':');
+  if (form === 'mei') {
+    if (!v.verdict && !v.first_source) { m.sent = 'Hãy chọn kết luận hoặc nguồn nên đọc trước.'; return io.draw(); }
+    return write(io, m.open, url(m.open, '/feedback'), { verdict: v.verdict || null, first_source: v.first_source || null, note: v.note || '' },
+      () => { m.sent = 'Đã lưu ý kiến, chưa dùng làm nhãn đúng.'; });
+  }
+  if (form === 'mei-new') {
+    let made = '';
+    const notices = [1, 2].filter(i => v[`at${i}`]).map(i => ({ at: instant(v[`at${i}`]), ...(v[`ref${i}`] && { txn_ref: v[`ref${i}`] }) }));
+    await io.send('/mei/cases', { title: v.title, amount_vnd: amount(v.amount), account: v.account, partner_id: v.partner_id, notices },
+      answer => { made = answer.case_id; m.problem = ''; }, error => { m.problem = io.message(error); });
+    if (!made || !io.current()) return;
+    await act('open', made, io);
+    return io.current() ? io.refresh() : undefined;
+  }
+  if (form === 'mei-source' || form === 'mei-receipt') {
+    if (!v.file?.size) return stop('Hãy chọn tệp.');
+    if (v.file.size > (form === 'mei-source' ? 2 : 5) * 1048576) return stop(`Tệp lớn hơn ${form === 'mei-source' ? 2 : 5} MB.`);
+    const data = await base64(v.file);
+    if (!io.current()) return;
+    return form === 'mei-receipt' ? write(io, m.open, url(m.open, '/receipts'), { data }) :
+      write(io, m.open, url(m.open, '/sources'), { source: v.source, data, file_name: v.file.name, ...(v.source === 'ALLOCATION' ? { period: v.period } : { synced_to: instant(v.synced_to) }) });
+  }
+  if (form === 'mei-confirm') return write(io, m.open, url(m.open, `/receipts/${encodeURIComponent(id)}/confirm`), { amount_vnd: amount(v.amount), at: instant(v.at), txn_ref: v.txn_ref });
+  if (form === 'mei-handoff') return write(io, m.open, url(m.open, '/handoff'), { to: v.to, note: v.note || '' });
+  if (form === 'mei-verify') return write(io, m.open, url(m.open, '/verify'), { verdict: v.verdict || null, basis: v.basis, reference: v.reference, note: v.note || '' });
+}
+
+Finora.views.complaints = { fresh, html, act, submit };
 })(window.Finora);

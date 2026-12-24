@@ -266,23 +266,7 @@ async function load() {
 const complaints = () => ask('/mei', undefined, answer => { model.mei.data = answer; model.mei.error = ''; },
   error => { model.mei.error = message(error); });
 
-async function complaintAct(name, id) {
-  const m = model.mei, at = `/mei/cases/${encodeURIComponent(name === 'replay' ? m.open : id)}`, mine = token;
-  const failed = error => { m.error = message(error); };
-  if (name === 'cross') { m.cross = !m.cross; return draw(); }
-  if (name === 'open') return ask(at, undefined, answer => { Object.assign(m, { open: id, file: answer, replay: null, ai: null, sent: '' }); }, failed);
-  if (name === 'replay') return ask(`${at}?replay=${encodeURIComponent(id)}`, undefined, answer => { m.replay = answer.replay; }, failed);
-  if (name === 'ai') return ask(`${at}/model`, undefined, answer => { m.ai = answer; }, failed);
-  if (['shadow', 'activate', 'suspend'].includes(name)) {
-    await send(`/mei/lessons/${encodeURIComponent(id)}/${name}`, {}, () => {}, failed);
-  } else {
-    const last = m.file.runs.at(-1), read = last?.stop_reason === 'WAITING' ? last.steps.length : 0;
-    // The step count comes from the server's last answer, so a repeated click never skips a source.
-    await send(`${at}/run`, { cross_check: m.cross, ...(name === 'step' && { steps: read + 1 }), ...(name === 'later' && { later: true }) },
-      answer => { m.file.runs.push(answer); m.ai = null; m.sent = ''; }, failed);
-  }
-  if (mine === token && !m.error) return complaints();
-}
+const complaintTools = () => { const mine = token; return { m: model.mei, ask, send, draw, message, shop: model.shop, current: () => mine === token, refresh: complaints }; };
 
 function act(action) {
   const [name, ...rest] = action.split(':'), id = rest.join(':');
@@ -292,7 +276,7 @@ function act(action) {
   if (name === 'tab' && id === 'mei' && !model.mei.data && !model.busy) return complaints();
   if (['tab', 'bucket'].includes(name)) return draw();
   if (model.busy) return;
-  if (name === 'mei') return complaintAct(rest[0], rest.slice(1).join(':'));
+  if (name === 'mei') return Finora.views.complaints.act(rest[0], rest.slice(1).join(':'), complaintTools());
   if (name === 'plan' || name === 'read') {
     const plan = model.plans[id], seen = plan ? [...plan.read.map(r => r.evidence_id), ...(plan.next ? [plan.next.evidence_id] : [])] : [];
     return ask(`/incidents/${encodeURIComponent(id)}/plan?seen=${encodeURIComponent(seen.join(','))}`, undefined, answer => { model.plans[id] = answer; delete model.ai[id]; });
@@ -319,12 +303,7 @@ function act(action) {
 
 function submit(form) {
   const values = Object.fromEntries(new FormData(form));
-  if (form.dataset?.vaForm === 'mei') {
-    const m = model.mei, payload = { verdict: values.verdict || null, first_source: values.first_source || null, note: values.note || '' };
-    if (!payload.verdict && !payload.first_source) { m.sent = 'Hãy chọn kết luận hoặc nguồn nên đọc trước.'; return draw(); }
-    return Promise.resolve(send(`/mei/cases/${encodeURIComponent(m.open)}/feedback`, payload, () => { m.sent = 'Đã lưu ý kiến, chưa dùng làm nhãn đúng.'; },
-      error => { m.error = message(error); })).then(() => m.error || complaints());
-  }
+  if (form.dataset?.vaForm?.startsWith('mei')) return model.busy ? undefined : Finora.views.complaints.submit(form.dataset.vaForm, values, complaintTools());
   if (form.dataset?.vaForm === 'terms') {
     model.terms = values; model.scenario = null;
     model.termsError = values.bps || values.days ? '' : 'Hãy nhập phí mới hoặc số ngày mới.';

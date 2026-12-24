@@ -1,16 +1,20 @@
 """Finora Radar endpoints. Registered only when FINORA_VNPT=1."""
 from __future__ import annotations
 
+import binascii
 import os
+import time
+from base64 import b64decode
 from datetime import date
 from hashlib import sha256
 
 from backend.api.pipeline import run_pipeline
 from backend.governance.authz import require
-from backend.orchestrator import assurance, mei
+from backend.orchestrator import assurance, mei, mei_cases
 from backend.policy_catalog.reference_rule import exact_candidate, validate, validate_candidate
 from backend.policy_intake.notice_draft import REQUIRED, parse_notice
-from backend.policy_intake.vnpt_smartreader import ReaderError, read_notice, scan_image
+from backend.policy_intake.receipt_draft import FIELDS, parse_receipt
+from backend.policy_intake.vnpt_smartreader import ReaderError, mode, read_image, read_notice, scan_image
 
 from . import HttpError, Route
 
@@ -129,6 +133,62 @@ def routes(api) -> list[Route]:
     def complaint_note(state, case_id, *, query, body, principal):
         return mei.feedback(store, state, principal, case_id, body)
 
+    def said(handler):
+        """These inputs are typed or attached by a person, so the reason is worth showing."""
+        def handle(state, *args, query, body, principal):
+            try:
+                return handler(state, *args, query=query, body=body, principal=principal)
+            except ValueError as exc:
+                raise HttpError(400, 'invalid input', public=dict(error='invalid_input', message=str(exc))) from exc
+        return handle
+
+    def complaint_new(state, *, query, body, principal):
+        return mei_cases.create(store, state, principal, body)
+
+    def complaint_source(state, case_id, *, query, body, principal):
+        return mei_cases.attach_source(store, state, principal, case_id, body)
+
+    def complaint_receipt(state, case_id, *, query, body, principal):
+        mei_cases.case_of(store, state['ctx'].merchant_id, case_id)
+        chosen, started = [k for k in ('data', 'sample', 'typed') if body.get(k)], time.monotonic()
+        if len(chosen) != 1:
+            raise ValueError('Chọn một ảnh, ảnh mẫu hoặc nhập tay.')
+        if chosen == ['typed']:
+            data, answer = b'', dict(mode='typed', provider='người dùng', pages=[dict(text='', confidence=None)])
+        else:
+            scan = mei_cases.FOLDER / f'bien-nhan-{case_id}.png'
+            if chosen == ['sample'] and (case_id not in mei_cases.all_cases(store, state['ctx'].merchant_id) or not scan.is_file()):
+                raise KeyError('no sample')
+            try:
+                data = scan.read_bytes() if chosen == ['sample'] else b64decode(body['data'], validate=True)
+                if mode() != 'fixture':
+                    answer = read_image(data, mode())
+                elif chosen == ['sample']:
+                    answer = dict(mode='fixture', provider='bản nhập sẵn', pages=[dict(text=scan.with_suffix('.txt').read_text(encoding='utf-8'), confidence=None)])
+                else:
+                    raise ReaderError('NOT_CONFIGURED')
+            except (binascii.Error, TypeError) as exc:
+                raise ValueError('Ảnh không hợp lệ.') from exc
+            except ReaderError as exc:
+                raise HttpError(503, exc.code, public=dict(error='receipt_unavailable', reason=exc.code,
+                                message=('Ảnh quá mờ để đọc tin cậy.' if exc.code == 'SCAN_TOO_POOR' else 'Chưa đọc được ảnh.') + ' Có thể nhập tay.')) from exc
+        text = '\n'.join(p['text'] for p in answer['pages'])
+        reading = dict(mode=answer['mode'], provider=answer['provider'], text=text, confidence=answer['pages'][0]['confidence'],
+                       digest=sha256(data).hexdigest(), read_ms=round((time.monotonic() - started) * 1000))
+        return mei_cases.attach_receipt(store, state, principal, case_id, body, reading, parse_receipt(text) if text else dict.fromkeys(FIELDS))
+
+    def complaint_receipt_ok(state, case_id, receipt_id, *, query, body, principal):
+        return mei_cases.confirm_receipt(store, state, principal, case_id, receipt_id, body)
+
+    def complaint_handoff(state, case_id, *, query, body, principal):
+        return mei.handoff(store, state, principal, case_id, body)
+
+    def complaint_verify(state, case_id, *, query, body, principal):
+        return mei.verify(store, state, principal, case_id, body)
+
+    def complaint_dossier(state, case_id, *, query, body, principal):
+        return mei.dossier(store, state, case_id)
+
     def lesson(state, lesson_id, action, *, query, body, principal):
         return mei.lesson_step(store, state, principal, lesson_id, action, body)
 
@@ -143,4 +203,11 @@ def routes(api) -> list[Route]:
             ('GET', base + '/mei/cases/([^/]+)/model', secured(complaint_model, slow=True)),
             ('POST', base + '/mei/cases/([^/]+)/run', secured(complaint_run, 'propose')),
             ('POST', base + '/mei/cases/([^/]+)/feedback', secured(complaint_note, 'propose')),
+            ('POST', base + '/mei/cases', secured(said(complaint_new), 'propose')),
+            ('POST', base + '/mei/cases/([^/]+)/sources', secured(said(complaint_source), 'propose')),
+            ('POST', base + '/mei/cases/([^/]+)/receipts', secured(said(complaint_receipt), 'propose', True)),
+            ('POST', base + '/mei/cases/([^/]+)/receipts/([^/]+)/confirm', secured(said(complaint_receipt_ok), 'propose')),
+            ('POST', base + '/mei/cases/([^/]+)/handoff', secured(said(complaint_handoff), 'propose')),
+            ('POST', base + '/mei/cases/([^/]+)/verify', secured(said(complaint_verify), 'propose')),
+            ('GET', base + '/mei/cases/([^/]+)/dossier', secured(complaint_dossier)),
             ('POST', base + '/mei/lessons/([^/]+)/(shadow|activate|suspend)', secured(lesson, 'propose'))]

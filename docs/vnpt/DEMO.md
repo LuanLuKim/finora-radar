@@ -22,13 +22,17 @@ Cổng bận thì script tự chọn cổng kế tiếp. Nếu chạy trên máy
 
 ## Kịch bản chính, khoảng 4 phút: điều tra khiếu nại
 
-Tám khiếu nại đều là hai thông báo trừ 500.000 đồng cách nhau 3 giây.
+Chín khiếu nại đều là hai thông báo trừ 500.000 đồng cách nhau 3 giây.
 
 1. **KN-01, KN-02, KN-03:** bấm "Điều tra giao dịch". Bề ngoài giống nhau, kết quả lần lượt là thông báo lặp, thu trùng, hai khoản khác nhau.
 2. **KN-05:** Finora giữ mở, nói cần bảng phân bổ đúng kỳ và ai có. Bấm "Nhận chứng từ bổ sung": ra thu trùng, lịch sử vẫn còn lần đầu.
 3. **KN-07:** điều tra, mở "Ý kiến của chuyên viên", chọn kết luận hai nghĩa vụ và nên đọc trước bảng phân bổ. Bấm "Thử trên ca cũ", rồi "Duyệt dùng".
-4. **KN-08:** điều tra. Bảng phân bổ sai nên Finora và chuyên viên cùng sai. Bấm "Nhận chứng từ bổ sung": kết luận đổi, bài học tạm dừng, KN-07 được nhắc xem lại.
+4. **KN-08:** điều tra, rồi gửi ý kiến "hai nghĩa vụ". Bảng phân bổ sai nên Finora và chuyên viên cùng sai. Bấm "Nhận chứng từ bổ sung": kết luận đổi, bài học tạm dừng, KN-07 được nhắc xem lại.
    Mở lịch sử, bấm "Dựng lại" ở lần 1 để thấy kết quả cũ vẫn tái hiện được.
+
+5. **Xác minh:** ở KN-08, đăng nhập Phạm Minh Khoa, mở "Chuyển hồ sơ và xác minh", nhập kết quả và số văn bản. Mở "Bảng chấm" để thấy AI và chuyên viên được chấm riêng.
+6. **KN-09:** thông báo ghi mã giao dịch mà sổ không có, Finora giữ mở và nêu nguồn cần đối chiếu.
+7. **Khiếu nại của bạn:** bấm "Lập khiếu nại mới", nạp tệp theo tệp mẫu, rồi điều tra. Ở KN-05 có ảnh biên nhận mẫu để thử OCR.
 
 Muốn diễn lại từ đầu thì chạy với `FINORA_DB_PATH` mới.
 

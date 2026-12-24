@@ -108,15 +108,25 @@ def case(cid: str, mid: str, partner: str, kind: str, times: tuple, amount: int,
 
 
 def demo() -> list[dict]:
-    """The same two notices, 500.000 đồng three seconds apart, eight different worlds behind them."""
+    """The same two notices, 500.000 đồng three seconds apart, nine different worlds behind them."""
     at = datetime(2026, 11, 18, 10, 0, 0, tzinfo=VN)
     times, every, later = (at, at + timedelta(seconds=3)), dict.fromkeys(SOURCES, True), datetime(2026, 11, 25, 9, 0, tzinfo=VN)
     build = lambda n, kind, partner='P01', ok=None, **more: case(f'KN-{n}', 'MCH-951', partner, kind, times, 500_000, {**every, **(ok or {})},
         title='Một hóa đơn, hai thông báo trừ tiền', **more)
+    clash = build('09', 'NOTICE_REPEATED')              # the second notice names an entry that the ledger does not have
+    clash['complaint']['notices'][1][2] = 'TX-KN-09-2'
     return [build('01', 'NOTICE_REPEATED'), build('02', 'DOUBLE_CHARGE'), build('03', 'TWO_OBLIGATIONS'), build('04', 'REVERSED'),
             build('05', 'DOUBLE_CHARGE', ok=dict(ALLOCATION=False, INVOICES=False), resolve=later),
             build('06', 'TWO_OBLIGATIONS', 'P02', ok=dict(LEDGER=False)),
-            build('07', 'TWO_OBLIGATIONS', 'P03'), build('08', 'DOUBLE_CHARGE', 'P03', wrong=True, resolve=later)]
+            build('07', 'TWO_OBLIGATIONS', 'P03'), build('08', 'DOUBLE_CHARGE', 'P03', wrong=True, resolve=later), clash]
+
+
+def receipt() -> tuple[str, bytes]:
+    """A made-up receipt for KN-05, as text and as a clean picture."""
+    from .ocr_bench import FONTS, scan
+    text = ('BIÊN NHẬN THANH TOÁN\n\nVí mô phỏng, không phải chứng từ thật\nSố tiền: 500.000 đ\nThời gian: 10:00:03 18/11/2026\n'
+            'Mã giao dịch: TX-KN-05-2\nTrạng thái: Đã trừ tiền')
+    return text, scan(text, FONTS[1], 'clean', rng_for(7, 'receipt'))
 
 
 def main() -> int:
@@ -124,6 +134,9 @@ def main() -> int:
     write = lambda name, body: (folder / name).write_text(json.dumps(body, ensure_ascii=False, separators=(',', ':')) + '\n', encoding='utf-8')
     # The demo file holds no answer. The history holds the verdict because those cases are already verified.
     write('mei-demo.json', [dict(complaint=c['complaint'], rows=c['rows']) for c in demo()])
+    text, picture = receipt()
+    (folder / 'bien-nhan-KN-05.txt').write_text(text + '\n', encoding='utf-8')
+    (folder / 'bien-nhan-KN-05.png').write_bytes(picture)
     history = [(use, c) for use, count, world in zip(('learn', 'shadow'), (200, 100), CHANGED) for c in make('demo', 7, count, use, world)]
     write('mei-history.json', [dict(complaint=c['complaint'], rows=c['rows'], verified=c['truth']['verdict'],
                                     use=use) for use, c in history])

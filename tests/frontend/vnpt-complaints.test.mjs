@@ -6,7 +6,7 @@ import vm from 'node:vm';
 const js = name => readFileSync(new URL(`../../src/frontend/public/js/${name}.js`, import.meta.url), 'utf8');
 const NAMES = { NOTICE_REPEATED: 'Thông báo lặp', DOUBLE_CHARGE: 'Thu hai lần', TWO_OBLIGATIONS: 'Hai nghĩa vụ', REVERSED: 'Đã hoàn' };
 const list = extra => ({ merchant_id: 'M1', release_id: 'R', version: 0, hypotheses: NAMES, sources: { LEDGER: 'Sổ giao dịch', ALLOCATION: 'Bảng phân bổ' },
-  learned_from: 200, trial_cases: 100, lessons: [], cases: ['KN-01', 'KN-02'].map(case_id => ({ case_id, title: 'Hai thông báo', amount_vnd: 5e5, partner_id: 'P01',
+  learned_from: 200, basis: { BANK_LETTER: 'Văn bản ngân hàng' }, templates: {}, trial_cases: 100, lessons: [], cases: ['KN-01', 'KN-02'].map(case_id => ({ case_id, title: 'Hai thông báo', amount_vnd: 5e5, partner_id: 'P01',
     at: '2026-11-18T10:00:00+07:00', gap_seconds: 3, can_wait: true, verdict: null, stop_reason: null, runs: 0 })), ...extra });
 const answer = (result, extra) => ({ case_id: 'KN-01', run: 1, version: 1, refuted: false, refutes: null, suspended: [], review_cases: [], cost: 5, minutes: 7, stop_reason: 'ENOUGH_EVIDENCE',
   as_of: '2026-11-20T06:00:03+07:00', created_at: '2026-12-24T09:00:00+00:00', next: null, options: { cross_check: false },
@@ -19,7 +19,7 @@ const complaint = { title: 'Hai thông báo', amount_vnd: 5e5, partner_id: 'P01'
 
 async function open({ run = answer(), lessons = [], reply } = {}) {
   const calls = [], runs = [];
-  const ctx = vm.createContext({ window: { matchMedia: () => ({ matches: false }) }, location: { search: '?vnpt=1', hash: '' }, URLSearchParams, crypto: globalThis.crypto,
+  const ctx = vm.createContext({ window: { matchMedia: () => ({ matches: false }) }, location: { search: '?vnpt=1', hash: '' }, URLSearchParams, crypto: globalThis.crypto, btoa: globalThis.btoa,
     FormData: class { constructor(form) { return Object.entries(form.values); } } });
   for (const name of ['core/namespace', 'core/config', 'lib/format', 'views/complaints', 'views/assurance']) vm.runInContext(js(name), ctx, { filename: name });
   const { Finora } = ctx.window;
@@ -96,4 +96,35 @@ test('a correction is sent as a proposal and a lesson needs a trial first', asyn
   assert.equal(sent.verdict, 'TWO_OBLIGATIONS');
   assert.equal(sent.first_source, null);
   assert.match(js('boot'), /'views\/complaints', 'views\/assurance'/);
+});
+
+test('a new complaint is sent with Vietnam time and opens at once', async () => {
+  const { view, node, calls } = await open({ reply: (path, options) => path.endsWith('/mei/cases') && options?.method === 'POST' ? { case_id: 'KN-NEW', version: 1 } : null });
+  view.act('mei:new:');
+  assert.match(node.innerHTML, /data-va-form="mei-new"/);
+  await view.submit({ dataset: { vaForm: 'mei-new' }, values: { title: 'x', amount: '750.000', account: 'A', partner_id: 'P01', at1: '2026-12-10T08:00', at2: '2026-12-10T08:00:04', ref2: 'T2' } });
+  const sent = calls.find(c => c.options?.method === 'POST').options.payload;
+  assert.equal(sent.amount_vnd, 750000);
+  assert.equal(JSON.stringify(sent.notices), JSON.stringify([{ at: '2026-12-10T08:00:00+07:00' }, { at: '2026-12-10T08:00:04+07:00', txn_ref: 'T2' }]));
+  assert.ok(calls.some(c => c.path.endsWith('/mei/cases/KN-NEW')));
+});
+
+test('a file goes with its cover date and a refusal is shown without losing the case', async () => {
+  const refuse = Object.assign(new Error('x'), { status: 400, detail: 'Dòng 2: thiếu "Số tiền".' });
+  const { view, node, calls } = await open({ reply: path => { if (path.endsWith('/sources')) throw refuse; return null; } });
+  await view.act('mei:open:KN-01');
+  const file = { name: 'a.csv', size: 3, arrayBuffer: async () => new Uint8Array([97, 98, 99]).buffer };
+  await view.submit({ dataset: { vaForm: 'mei-source' }, values: { source: 'LEDGER', file, synced_to: '2026-12-31T00:00', period: '' } });
+  const sent = calls.find(c => c.path.endsWith('/sources')).options.payload;
+  assert.deepEqual([sent.data, sent.synced_to, sent.period], ['YWJj', '2026-12-31T00:00:00+07:00', undefined]);
+  assert.match(node.innerHTML, /Dòng 2: thiếu &quot;Số tiền&quot;/);
+  assert.match(node.innerHTML, /Điều tra giao dịch/);
+});
+
+test('scores keep AI, person and verified outcome apart', async () => {
+  const s = { cases: 1, unverified: 2, ai_first_right: 0, ai_last_right: 1, person_right: 0, person_given: 1, both_wrong: 1, cost_per_correct: null,
+    rows: [{ case_id: 'KN-08', verified: 'DOUBLE_CHARGE', ai_first: 'TWO_OBLIGATIONS', ai_last: 'DOUBLE_CHARGE', person: 'TWO_OBLIGATIONS' }] };
+  const { node } = await open({ reply: path => path.endsWith('/mei') ? list({ scores: s }) : null });
+  assert.match(node.innerHTML, /AI và người cùng sai<\/dt><dd>1.*Chưa tính được.*KN-08.*Thu trùng.*Hai khoản khác nhau/s);
+  assert.match(node.innerHTML, /2 ca đã điều tra nhưng chưa xác minh/);
 });

@@ -21,7 +21,7 @@ FOLDER = REPO / 'datasets/vnpt'
 MAX_BYTES = 5_000_000
 MAX_PIXELS = 20_000_000
 WEAK_READ = 0.7
-PNG = b'\x89PNG\r\n\x1a\n'
+PNG, JPEG = b'\x89PNG\r\n\x1a\n', b'\xff\xd8\xff'
 
 
 class ReaderError(Exception):
@@ -89,6 +89,14 @@ def read_notice(sample_id: str, reader_mode: str | None = None, *, folder: Path 
     if reader_mode == 'fixture':
         return dict(sample_id=sample_id, mode='fixture', provider='typed copy', source_ref=f'datasets/vnpt/{typed.name}',
                     pages=[dict(page=1, text=typed.read_text(encoding='utf-8'), confidence=None)])
+    answer = read_image(scan.read_bytes(), reader_mode, transport=transport, timeout=timeout)
+    return dict(answer, sample_id=sample_id, source_ref=f'datasets/vnpt/{scan.name}')
+
+
+def read_image(data: bytes, reader_mode: str, *, transport: Callable[..., dict] | None = None, timeout: float = 20.0) -> dict:
+    """One PNG or JPEG through the local engine or VNPT SmartReader. There is no typed copy to fall back on."""
+    if not data or len(data) > MAX_BYTES or not data.startswith((PNG, JPEG)):
+        raise ReaderError('UNSUPPORTED_FILE')
     if reader_mode == 'local':
         provider, transport, sent = 'Tesseract', transport or tesseract, {}
     elif reader_mode == 'live':
@@ -97,12 +105,9 @@ def read_notice(sample_id: str, reader_mode: str | None = None, *, folder: Path 
             raise ReaderError('NOT_CONFIGURED')
         if transport is None:
             raise ReaderError('API_CONTRACT_NOT_AVAILABLE')
-        provider, sent = 'VNPT SmartReader', dict(url=url, key=key, media_type='image/png')
+        provider, sent = 'VNPT SmartReader', dict(url=url, key=key, media_type='image/png' if data.startswith(PNG) else 'image/jpeg')
     else:
         raise ValueError('unknown reader mode')
-    data = scan.read_bytes()
-    if len(data) > MAX_BYTES or not data.startswith(PNG):
-        raise ReaderError('UNSUPPORTED_FILE')
     try:
         answer = transport(data=data, timeout=timeout, **sent)
     except TimeoutError:
@@ -111,5 +116,4 @@ def read_notice(sample_id: str, reader_mode: str | None = None, *, folder: Path 
         raise
     except Exception:                      # noqa: BLE001 - provider details may hold a key or an address
         raise ReaderError('PROVIDER_FAILED') from None
-    return dict(sample_id=sample_id, mode=reader_mode, provider=provider, source_ref=f'datasets/vnpt/{scan.name}',
-                pages=_clean(answer))
+    return dict(mode=reader_mode, provider=provider, pages=_clean(answer))
