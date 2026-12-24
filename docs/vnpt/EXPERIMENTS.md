@@ -1,7 +1,31 @@
-# Thí nghiệm H1–H7
+# Thí nghiệm
 
 Đo ngày 24/12/2026. Đáp án do mã riêng tính, không dùng mã sản phẩm. Trừ thí nghiệm có ghi "đơn thật", mọi dữ liệu là tự sinh:
 kết quả cho thấy cách làm đúng logic và chạy được, **không phải độ chính xác ngoài thực tế**.
+
+## Chức năng chính: điều tra khiếu nại (MEI)
+
+4.000 ca mỗi tình huống (10 seed × 400), học từ 500 ca đã xác minh. Mọi cách dùng chung một tiêu chuẩn bằng chứng và một ngân sách. Chi phí mỗi ca đúng = (chi phí
+đọc + 15 cho ca chuyển người + 40 cho ca sai) ÷ số ca đúng. Độ tin cậy của nguồn và các đơn vị chi phí đều do nhóm giả định.
+
+| Cách đọc | Đối tác khác nhau: chi phí / ca sai | Đối tác như nhau | Nguồn đổi sau khi học |
+|---|---:|---:|---:|
+| Đọc hết | 14,19 / 11 | 15,06 / 8 | 14,64 / 13 |
+| Theo tần suất | 8,46 / 36 | 9,20 / 24 | 8,92 / 22 |
+| Theo tần suất của từng đối tác | 7,16 / 30 | 9,20 / 29 | 8,44 / 25 |
+| Thứ tự cố định | 6,95 / 41 | 7,64 / 42 | 7,55 / 30 |
+| MEI chưa học | 6,95 / 41 | 7,64 / 42 | 7,55 / 30 |
+| **MEI đã học** | **6,76 / 33** | 7,64 / 42 | 7,60 / 25 |
+| MEI đã học, bắt buộc hai nguồn | 7,93 / 11 | 8,57 / 8 | 8,51 / 13 |
+
+- Rẻ hơn đọc hết khoảng một nửa, chủ yếu nhờ dừng đúng lúc. So với thứ tự cố định chỉ rẻ hơn khoảng 3%, và chỉ khi các đối tác khác nhau.
+- Nguồn đổi sau khi học: MEI kém cố định một chút, sau 250 ca mới thì còn 7,31.
+- Học thêm giúp ít: 6,95 (0 ca), 6,83 (50), 6,85 (100), 6,81 (250), 6,76 (500), 6,80 (1.000).
+- Ca sai chủ yếu do bảng phân bổ sai mà vẫn đúng kỳ. Chế độ hai nguồn giảm từ 33 xuống 11 ca, tốn thêm 17%.
+- Mục tiêu nội bộ giảm 40% so với cách cố định **chưa đạt**.
+- Bài học trên web được thử trên 100 ca để riêng. Ca lịch sử của đối tác P03 được dựng sao cho nguồn đổi sau lúc học, để minh họa khi nào bài học có ích.
+
+## Phần mở rộng H1–H7
 
 | | Câu hỏi | Kết quả | Cách làm đơn giản để so |
 |---|---|---|---|
@@ -39,6 +63,7 @@ không ghép sai khi tệp thiếu dòng, không phải tỷ lệ ghép.
 ## Chạy lại
 
 ```
+python -B -m scripts.vnpt.mei_bench                      # điều tra khiếu nại, dưới 1 phút
 python -B -m scripts.vnpt.evaluate --split holdout        # H1–H4
 python -B -m scripts.vnpt.evidence_bench --seeds 10       # H5–H7, khoảng 10 giây
 python -B -m scripts.vnpt.real_orders --help              # đơn thật

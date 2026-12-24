@@ -10,6 +10,8 @@
 | Đọc ảnh thông báo | Tesseract và mô hình `vie` của tessdata_fast (Apache-2.0), tesserocr (MIT) | Chạy trên máy, thay cho VNPT SmartReader |
 | Gemma `gemma-4-26b` | Máy chủ của trường UIT | Mô hình Gemma 4 theo Apache-2.0. Gợi ý tham khảo, tắt được |
 
+Tám khiếu nại và 300 ca lịch sử của phần điều tra (`datasets/vnpt/mei-*.json`) do `scripts/vnpt/mei_world.py` tự sinh, không có dữ liệu người thật.
+
 `BTC_PROFILE` trong code là tên định dạng 18 bảng còn lại từ dự án cũ, không phải dữ liệu.
 Dữ liệu mở: [Online Retail II](https://doi.org/10.24432/C5CG6D), Daqing Chen, UCI Machine Learning Repository, CC BY 4.0. Chỉ lấy tổng tiền và
 thời điểm từng đơn để đo cách ghép (`scripts/vnpt/real_orders.py`), đổi sang đồng và làm tròn nghìn. Không đưa tệp vào repo.

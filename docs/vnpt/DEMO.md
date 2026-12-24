@@ -1,4 +1,4 @@
-# Chạy demo Finora Radar
+# Chạy demo Finora
 
 Dữ liệu tự sinh. Cần Python 3.12, Node 24.
 
@@ -20,7 +20,19 @@ bash scripts/vnpt/run.sh
 Mở địa chỉ script in ra, thường là `http://127.0.0.1:18080/?shop=MCH-951&vnpt=1#assurance`, chọn **Nguyễn Thu Mai**.
 Cổng bận thì script tự chọn cổng kế tiếp. Nếu chạy trên máy chủ từ xa, chuyển tiếp cổng web trong VS Code (tab Ports).
 
-## Kịch bản khoảng 5 phút
+## Kịch bản chính, khoảng 4 phút: điều tra khiếu nại
+
+Tám khiếu nại đều là hai thông báo trừ 500.000 đồng cách nhau 3 giây.
+
+1. **KN-01, KN-02, KN-03:** bấm "Điều tra giao dịch". Bề ngoài giống nhau, kết quả lần lượt là thông báo lặp, thu trùng, hai khoản khác nhau.
+2. **KN-05:** Finora giữ mở, nói cần bảng phân bổ đúng kỳ và ai có. Bấm "Nhận chứng từ bổ sung": ra thu trùng, lịch sử vẫn còn lần đầu.
+3. **KN-07:** điều tra, mở "Ý kiến của chuyên viên", chọn kết luận hai nghĩa vụ và nên đọc trước bảng phân bổ. Bấm "Thử trên ca cũ", rồi "Duyệt dùng".
+4. **KN-08:** điều tra. Bảng phân bổ sai nên Finora và chuyên viên cùng sai. Bấm "Nhận chứng từ bổ sung": kết luận đổi, bài học tạm dừng, KN-07 được nhắc xem lại.
+   Mở lịch sử, bấm "Dựng lại" ở lần 1 để thấy kết quả cũ vẫn tái hiện được.
+
+Muốn diễn lại từ đầu thì chạy với `FINORA_DB_PATH` mới.
+
+## Phần mở rộng, khoảng 5 phút
 
 1. **Dòng tiền:** 500 → 470 triệu, năm thành phần của 30 triệu. Mở "Chưa đủ bằng chứng".
 2. **Khoản cần xử lý:** lập hồ sơ cho khoản 6 triệu, xem hồ sơ để thấy mô phỏng 476 triệu. Bấm "Cần xem gì tiếp?", mở
@@ -47,5 +59,5 @@ Dùng mô hình VNPT AI: đặt `AGENT_PROVIDER=vnpt` và các biến `VNPT_LLM_
 
 AI đọc `AGENT_API_URL`, `AGENT_API_KEY`, `AGENT_MODEL` trong `.env`. Không có AI thì web vẫn chạy đủ, trừ phần gợi ý.
 
-**Chạy test:** `PYTHONPATH=src .venv/bin/python -m pytest -q` và `node --test tests/frontend/vnpt-assurance.test.mjs`. **Đo OCR:** `python -B -m scripts.vnpt.ocr_bench`. **So cách ghép:** `python -B -m scripts.vnpt.compare`. **Các phép đo khác:** [EXPERIMENTS.md](EXPERIMENTS.md).
+**Chạy test:** `PYTHONPATH=src .venv/bin/python -m pytest -q` và `node --test tests/frontend/vnpt-*.test.mjs`. **Đo OCR:** `python -B -m scripts.vnpt.ocr_bench`. **So cách ghép:** `python -B -m scripts.vnpt.compare`. **Các phép đo khác:** [EXPERIMENTS.md](EXPERIMENTS.md).
 Chưa chạy thử trên Windows.

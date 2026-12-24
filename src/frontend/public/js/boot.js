@@ -13,7 +13,7 @@ const modules = [
   'views/order-status', 'views/source-import', 'components/drawer', 'components/overlays',
   'views/receipts', 'views/dossier-export', 'views/accountant-proposal', 'views/accountant-case', 'views/book-adjustment', 'views/accountant',
   'views/daily-work', 'views/followup', 'views/improvements',
-  ...(Finora.config.radar ? ['views/assurance'] : []),
+  ...(Finora.config.radar ? ['views/complaints', 'views/assurance'] : []),
   'state/router', 'core/events', 'main',
 ];
 

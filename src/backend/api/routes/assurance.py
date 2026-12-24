@@ -7,7 +7,7 @@ from hashlib import sha256
 
 from backend.api.pipeline import run_pipeline
 from backend.governance.authz import require
-from backend.orchestrator import assurance
+from backend.orchestrator import assurance, mei
 from backend.policy_catalog.reference_rule import exact_candidate, validate, validate_candidate
 from backend.policy_intake.notice_draft import REQUIRED, parse_notice
 from backend.policy_intake.vnpt_smartreader import ReaderError, read_notice, scan_image
@@ -113,10 +113,34 @@ def routes(api) -> list[Route]:
         return assurance.scenario(state, given['partner'], given['rail'], date.fromisoformat(given['from']),
                                   percent_bps=number('bps'), due_days=number('days'))
 
+    def complaints(state, *, query, body, principal):
+        return mei.overview(store, state)
+
+    def complaint(state, case_id, *, query, body, principal):
+        replay = query.get('replay', [''])[0]
+        return mei.case_file(store, state, case_id, int(replay) if replay else None)
+
+    def complaint_model(state, case_id, *, query, body, principal):
+        return mei.ask_model(store, state, case_id)
+
+    def complaint_run(state, case_id, *, query, body, principal):
+        return mei.investigate(store, state, principal, case_id, body)
+
+    def complaint_note(state, case_id, *, query, body, principal):
+        return mei.feedback(store, state, principal, case_id, body)
+
+    def lesson(state, lesson_id, action, *, query, body, principal):
+        return mei.lesson_step(store, state, principal, lesson_id, action, body)
+
     base = r'/api/merchants/([^/]+)/assurance'
     return [('GET', base + '/overview', secured(overview)), ('POST', base + '/read-notice', secured(notice, 'propose', True)),
             ('POST', base + '/preview', secured(preview, 'propose', True)), ('POST', base + '/cases', secured(create, 'propose')),
             ('GET', base + '/cases/([^/]+)', secured(case)), ('GET', base + '/runs/([^/]+)', secured(run)),
             ('GET', base + '/incidents/([^/]+)/plan', secured(plan, slow=True)),
             ('GET', base + '/incidents/([^/]+)/evidence', secured(incident_evidence)), ('GET', base + '/evidence', secured(evidence)),
-            ('GET', base + '/evidence/withdraw', secured(withdraw)), ('GET', base + '/scenario', secured(scenario))]
+            ('GET', base + '/evidence/withdraw', secured(withdraw)), ('GET', base + '/scenario', secured(scenario)),
+            ('GET', base + '/mei', secured(complaints)), ('GET', base + '/mei/cases/([^/]+)', secured(complaint)),
+            ('GET', base + '/mei/cases/([^/]+)/model', secured(complaint_model, slow=True)),
+            ('POST', base + '/mei/cases/([^/]+)/run', secured(complaint_run, 'propose')),
+            ('POST', base + '/mei/cases/([^/]+)/feedback', secured(complaint_note, 'propose')),
+            ('POST', base + '/mei/lessons/([^/]+)/(shadow|activate|suspend)', secured(lesson, 'propose'))]

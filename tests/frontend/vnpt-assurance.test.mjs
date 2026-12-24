@@ -19,10 +19,11 @@ function load(search = '?vnpt=1', request = async () => overview('M1')) {
   const location = { search, hash: '' };
   const ctx = vm.createContext({ window: { matchMedia: () => ({ matches: false }) }, location, URLSearchParams, crypto: globalThis.crypto,
     FormData: class { constructor(form) { return Object.entries(form.values); } } });
-  for (const name of ['core/namespace', 'core/config', 'lib/format', 'views/assurance']) vm.runInContext(js(name), ctx, { filename: name });
+  for (const name of ['core/namespace', 'core/config', 'lib/format', 'views/complaints', 'views/assurance']) vm.runInContext(js(name), ctx, { filename: name });
   const { Finora } = ctx.window;
   Finora.api = { request: (path, options) => { calls.push({ path, options }); return request(path, options); } };
-  const node = { innerHTML: '', addEventListener() {} };
+  const node = { innerHTML: '', addEventListener() {} }, { mount } = Finora.views.assurance;
+  Finora.views.assurance.mount = (...args) => mount(...args, 'insights');
   return { Finora, view: Finora.views.assurance, node, calls };
 }
 const fail = status => Object.assign(new Error('x'), { status });
@@ -30,7 +31,7 @@ const fail = status => Object.assign(new Error('x'), { status });
 test('the screen is registered only with the flag', () => {
   assert.ok(load().Finora.config.nav.assurance);
   assert.equal(load('').Finora.config.nav.assurance, undefined);
-  assert.match(js('boot'), /radar \? \['views\/assurance'\] : \[\]/);
+  assert.match(js('boot'), /radar \? \['views\/complaints', 'views\/assurance'\] : \[\]/);
 });
 
 test('the bridge shows backend totals, null as unknown and zero as zero', async () => {

@@ -1,0 +1,99 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+import vm from 'node:vm';
+
+const js = name => readFileSync(new URL(`../../src/frontend/public/js/${name}.js`, import.meta.url), 'utf8');
+const NAMES = { NOTICE_REPEATED: 'Thông báo lặp', DOUBLE_CHARGE: 'Thu hai lần', TWO_OBLIGATIONS: 'Hai nghĩa vụ', REVERSED: 'Đã hoàn' };
+const list = extra => ({ merchant_id: 'M1', release_id: 'R', version: 0, hypotheses: NAMES, sources: { LEDGER: 'Sổ giao dịch', ALLOCATION: 'Bảng phân bổ' },
+  learned_from: 200, trial_cases: 100, lessons: [], cases: ['KN-01', 'KN-02'].map(case_id => ({ case_id, title: 'Hai thông báo', amount_vnd: 5e5, partner_id: 'P01',
+    at: '2026-11-18T10:00:00+07:00', gap_seconds: 3, can_wait: true, verdict: null, stop_reason: null, runs: 0 })), ...extra });
+const answer = (result, extra) => ({ case_id: 'KN-01', run: 1, version: 1, refuted: false, refutes: null, suspended: [], review_cases: [], cost: 5, minutes: 7, stop_reason: 'ENOUGH_EVIDENCE',
+  as_of: '2026-11-20T06:00:03+07:00', created_at: '2026-12-24T09:00:00+00:00', next: null, options: { cross_check: false },
+  steps: [{ source: 'LEDGER', title: 'Sổ giao dịch', status: 'OK', cost: 2, minutes: 1, why: 'Để biết số lần thu.', lesson_id: null,
+    records: [{ id: 'L:1', text: 'Bút toán <b>1</b>', available_at: '2026-11-19T06:00:00+07:00' }], row_ids: ['L:1'], open_after: [] }],
+  result: { verdict: 'DOUBLE_CHARGE', charged_times: 2, returned_vnd: 0, net_vnd: 1e6, review_refund_vnd: 5e5, decisive_ids: ['L:1'], conflicting_ids: [], open: ['DOUBLE_CHARGE'],
+    rejected: [{ hypothesis: 'REVERSED', why: 'Không có khoản hoàn.' }], missing: [], could_change: 'Có giao dịch hoàn mới.', two_sources: false, ...result }, ...extra });
+const complaint = { title: 'Hai thông báo', amount_vnd: 5e5, partner_id: 'P01', opened_at: '2026-11-19T06:00:03+07:00',
+  notices: [['T1', '2026-11-18T10:00:00+07:00', null], ['T2', '2026-11-18T10:00:03+07:00', null]] };
+
+async function open({ run = answer(), lessons = [], reply } = {}) {
+  const calls = [], runs = [];
+  const ctx = vm.createContext({ window: { matchMedia: () => ({ matches: false }) }, location: { search: '?vnpt=1', hash: '' }, URLSearchParams, crypto: globalThis.crypto,
+    FormData: class { constructor(form) { return Object.entries(form.values); } } });
+  for (const name of ['core/namespace', 'core/config', 'lib/format', 'views/complaints', 'views/assurance']) vm.runInContext(js(name), ctx, { filename: name });
+  const { Finora } = ctx.window;
+  Finora.api = { request: async (path, options) => {
+    calls.push({ path, options });
+    const custom = reply?.(path, options);
+    if (custom) return custom;
+    if (path.endsWith('/overview')) return { merchant_id: 'M1', release_id: 'R', version: 0, source_mode: 'synthetic', cashflow: { breakdown: [], reason_codes: [] }, incidents: [], notices: [], cases: [], runs: [] };
+    if (path.endsWith('/mei')) return list({ lessons });
+    if (path.endsWith('/run')) { runs.push(run); return run; }
+    return { case_id: 'KN-01', complaint, runs: [...runs], feedback: [], ...(path.includes('replay') && { replay: { run: 1, same: true } }) };
+  } };
+  const node = { innerHTML: '', addEventListener() {} }, view = Finora.views.assurance;
+  await view.mount(node, 'M1');
+  return { view, node, calls };
+}
+
+test('the complaint is the first screen and lists look-alike cases', async () => {
+  const { node } = await open();
+  assert.match(node.innerHTML, /aria-selected="true" data-va="tab:mei"/);
+  assert.match(node.innerHTML, /KN-01.*KN-02/s);
+});
+
+test('one run answers the four questions with escaped evidence', async () => {
+  const { view, node, calls } = await open();
+  await view.act('mei:open:KN-01');
+  assert.match(node.innerHTML, /Điều tra giao dịch/);
+  await view.act('mei:run:KN-01');
+  assert.equal(calls.find(c => c.path.endsWith('/run')).options.payload.cross_check, false);
+  assert.match(node.innerHTML, /Có thu trùng không\?.*Có\..*500\.000 ₫.*Bằng chứng quyết định là gì\?.*L:1.*Vì sao dừng ở đây\?.*Điều gì có thể làm thay đổi kết luận\?.*Có giao dịch hoàn mới/s);
+  assert.ok(node.innerHTML.includes('Bút toán &lt;b&gt;1') && !node.innerHTML.includes('<b>1'));
+});
+
+test('an open case names the source, the reason and who has it', async () => {
+  const run = answer({ verdict: null, charged_times: 2, review_refund_vnd: null, could_change: null, open: ['DOUBLE_CHARGE', 'TWO_OBLIGATIONS'],
+    missing: [{ source: 'ALLOCATION', ask: 'Bảng phân bổ kỳ 11/2026', provider: 'Bộ phận đối soát', why: 'bản đang có thuộc kỳ khác' }] }, { stop_reason: 'NO_SOURCE_LEFT' });
+  const { view, node, calls } = await open({ run });
+  await view.act('mei:open:KN-01');
+  await view.act('mei:run:KN-01');
+  assert.match(node.innerHTML, /Chưa kết luận được.*Bảng phân bổ kỳ 11\/2026.*thuộc kỳ khác.*Bộ phận đối soát/s);
+  assert.ok(!/cần xem xét hoàn/i.test(node.innerHTML));
+  await view.act('mei:later:KN-01');
+  assert.equal(calls.filter(c => c.path.endsWith('/run')).at(-1).options.payload.later, true);
+});
+
+test('stepping asks for one more read each time', async () => {
+  const { view, calls } = await open({ run: answer({ verdict: null }, { stop_reason: 'WAITING', next: { source: 'ALLOCATION', title: 'Bảng phân bổ', cost: 2, minutes: 5 } }) });
+  await view.act('mei:open:KN-01');
+  await view.act('mei:step:KN-01');
+  await view.act('mei:step:KN-01');
+  assert.deepEqual(calls.filter(c => c.path.endsWith('/run')).map(c => c.options.payload.steps), [1, 2]);
+});
+
+test('an overruled answer stays visible', async () => {
+  const { view, node } = await open({ run: answer({}, { refuted: true, refutes: 1, review_cases: ['KN-06'] }) });
+  await view.act('mei:open:KN-01');
+  await view.act('mei:run:KN-01');
+  assert.match(node.innerHTML, /thay cho lần 1.*KN-06/s);
+  assert.match(node.innerHTML, /Đã bị bác bỏ/);
+  assert.ok(!node.innerHTML.includes('đã tạm dừng'));            // no lesson was stopped, so none is claimed
+  await view.act('mei:replay:1');
+  assert.match(node.innerHTML, /<details open><summary>Lịch sử/);
+});
+
+test('a correction is sent as a proposal and a lesson needs a trial first', async () => {
+  const lesson = status => ({ lesson_id: 'BH-1', partner_id: 'P01', when: 'trong tháng', first: 'ALLOCATION', from_case: 'KN-01', status, trial: null, reason: null });
+  const { view, node, calls } = await open({ lessons: [lesson('PROPOSED')] });
+  assert.match(node.innerHTML, /mei:shadow:BH-1/);
+  assert.ok(!node.innerHTML.includes('mei:activate:BH-1'));
+  await view.act('mei:open:KN-01');
+  await view.act('mei:run:KN-01');
+  await view.submit({ dataset: { vaForm: 'mei' }, values: { verdict: 'TWO_OBLIGATIONS', first_source: '', note: 'x' } });
+  const sent = calls.find(c => c.path.endsWith('/KN-01/feedback')).options.payload;
+  assert.equal(sent.verdict, 'TWO_OBLIGATIONS');
+  assert.equal(sent.first_source, null);
+  assert.match(js('boot'), /'views\/complaints', 'views\/assurance'/);
+});

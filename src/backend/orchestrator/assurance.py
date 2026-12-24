@@ -242,7 +242,7 @@ def _repeat(store, mid: str, request: str, fingerprint: str) -> dict | None:
 
 
 def _commit(store, mid: str, principal, release, request: str, version: int, fingerprint: str, kind: str, key: str,
-            payload: dict, response: dict) -> dict:
+            payload: dict, response: dict, also=()) -> dict:
     with store.transaction(mid):
         if done := _repeat(store, mid, request, fingerprint):
             return done
@@ -250,6 +250,8 @@ def _commit(store, mid: str, principal, release, request: str, version: int, fin
         head = store.put(ZONE, HEAD, mid, 'current', dict(kind=kind, key=key), AUTHOR, expected_version=version)
         response = dict(response, version=head['version'])
         store.put(ZONE, kind, mid, key, payload, AUTHOR, expected_version=0, expected_release_id=release.release_id)
+        for other, name, body, known in also:
+            store.put(ZONE, other, mid, name, body, AUTHOR, expected_version=known)
         store.put(ZONE, REQUEST, mid, request, dict(fingerprint=fingerprint, response=response), AUTHOR, expected_version=0)
         store.audit(mid, principal.account_id, kind, key, dict(release_id=release.release_id, request_id=request,
                                                                input_digest=fingerprint, simulation=True))

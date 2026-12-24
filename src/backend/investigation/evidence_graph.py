@@ -12,7 +12,10 @@ from dataclasses import dataclass, field
 # kind -> fields a record can be looked up by
 KEYS = {'sales_orders': ('order_id',), 'payments': ('order_id',), 'refunds': ('order_id',), 'obligations': ('order_id',),
         'settlement_lines': ('provider_txn_id', 'settlement_id'), 'settlements': ('settlement_id',),
-        'bank_statement': ('end_to_end_id',), 'contracts': ('method_code',), 'source_gaps': ('source',)}
+        'bank_statement': ('end_to_end_id',), 'contracts': ('method_code',), 'source_gaps': ('source',),
+        # one complaint about two debit notices, see mei.py
+        'mei_ledger': ('account',), 'mei_bank': ('account',), 'mei_reversals': ('txn_id',), 'mei_allocation': ('txn_id',),
+        'mei_invoices': ('txn_id',), 'mei_state': ('source',)}
 MAX_NODES = 200
 
 

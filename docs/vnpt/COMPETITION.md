@@ -18,6 +18,19 @@ nghĩa là hãng không làm được. Các tỷ lệ 99% trên trang bán hàng
 Hãy mở tay hai trang [xuất nhập giữa các môi trường](https://support.du.co/hc/en-us/articles/360034105133-Import-export-processes-across-sandbox-testing-and-production-environments)
 và [thông cáo trợ lý viết luật](https://www.businesswire.com/news/home/20250929875030/en) trước khi viết về Duco.
 
+## So về cách điều tra khiếu nại
+
+| Hành vi | Finora | [Osfin](https://www.osfin.ai/products/exception-desk) | [Duvo](https://www.duvo.ai/platform) | [AxonFlow](https://github.com/getaxonflow/axonflow) |
+|---|---|---|---|---|
+| Chọn bằng chứng giúp phân biệt nhất so với chi phí | Có | Chưa xác minh | Chưa xác minh | Chưa xác minh |
+| Dừng khi đủ, nêu nguồn còn thiếu và ai có | Có | Một phần: chuyển ca còn lại cho người phù hợp | Một phần: chuyển chứng từ thiếu cho người phụ trách | Chưa xác minh |
+| Phát hiện AI và người cùng sai | Có, khi có chứng từ muộn | Chưa xác minh | Chưa xác minh, có chấm lần chạy của AI | Chưa xác minh |
+| Thử cách điều tra mới trên ca để riêng | Có | Nêu có học từ mỗi lần sửa, chưa rõ cách thử | Nêu có người duyệt khi đổi luật | Có thử chính sách trên lịch sử |
+| Tạm dừng bài học đã bị bác bỏ | Có | Chưa xác minh | Chưa xác minh | Chưa xác minh |
+| Khách hàng và kết nối thật | **Chưa có** | Có sản phẩm thương mại | Có sản phẩm thương mại | Có bản cộng đồng, README ghi giấy phép BSL 1.1 |
+
+Chỉ đọc trang giới thiệu, chưa dùng thử. Trang tài liệu của AxonFlow cần đăng nhập nên chưa đọc được. "Chưa xác minh" là không thấy trong trang đã đọc.
+
 ## Dự án mã mở gần nhất
 
 | Dự án | Đã có gì trùng với Radar | Radar khác ở đâu |

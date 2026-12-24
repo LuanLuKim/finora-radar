@@ -3,7 +3,7 @@
 'use strict';
 
 const { esc } = Finora.lib.format;
-const TABS = { insights: 'Dòng tiền', detect: 'Khoản cần xử lý', prevent: 'Thử thay đổi luật' };
+const TABS = { mei: 'Điều tra khiếu nại', insights: 'Dòng tiền', detect: 'Khoản cần xử lý', prevent: 'Thử thay đổi luật' };
 const BUCKETS = {
   fee: 'Phí hợp lệ', refund: 'Hoàn khách hợp lệ', pending: 'Còn trong hạn',
   outstanding: 'Đối tác còn phải trả', unverified: 'Chưa đủ bằng chứng', received: 'Ngân hàng đã ghi Có',
@@ -44,7 +44,7 @@ const RECORDS = { sales_orders: 'Đơn bán', payments: 'Giao dịch ở cổng 
 const records = order => order.why.nodes.filter(n => RECORDS[n.kind]);
 const proof = status => tag(...(PROOF[status] || [status || 'không còn', 'neutral']));
 const signed = value => Number.isSafeInteger(value) && value > 0 ? `+${vnd(value)}` : vnd(value);
-const fresh = shop => ({ shop, tab: 'insights', data: null, error: '', open: '', busy: false, notice: null, preview: null,
+const fresh = (shop, tab = 'mei') => ({ shop, tab, mei: Finora.views.complaints.fresh(), data: null, error: '', open: '', busy: false, notice: null, preview: null,
   wide: false, plans: {}, files: {}, confirmed: {}, retry: null, ai: {}, readError: null,
   proofs: {}, removed: {}, dropped: '', scenario: null, terms: {}, termsError: '' });
 
@@ -209,13 +209,13 @@ function body() {
   if (model.error) return `<div class="va-note va-danger" role="alert">${esc(model.error)} <button type="button" class="va-button" data-va="reload">Tải lại</button></div>`;
   if (!model.data) return '<p class="va-note" role="status">Đang tải báo cáo…</p>';
   const d = model.data;
-  return `<p class="va-note">Số liệu chốt ${day(d.cashflow.as_of)}, kỳ ${day(d.cashflow.period_start)} đến ${day(d.cashflow.period_end)}, ${d.cashflow.orders} đơn. ${tag(d.source_mode === 'synthetic' ? 'Dữ liệu mô phỏng' : d.source_mode, 'warn')}</p>
-    <div class="va-tabs" role="tablist">${Object.entries(TABS).map(([key, label]) => `<button type="button" role="tab" aria-selected="${model.tab === key}" data-va="tab:${key}">${label}</button>`).join('')}</div>
-    <div role="tabpanel" aria-label="${TABS[model.tab]}">${model.tab === 'insights' ? summary(d.cashflow) : model.tab === 'detect' ? incidents(d) : prevent(d)}</div>
-    ${d.runs.length ? `<details class="va-history"><summary>Các lần chạy thử (${d.runs.length})</summary><ul>${d.runs.map(r => `<li><button type="button" class="va-button" data-va="run:${esc(r.run_id)}">${esc(r.run_id)}</button> ${esc((VERDICTS[r.verdict] || [r.verdict])[0])}${r.is_current ? '' : ' (phiên dữ liệu cũ)'}</li>`).join('')}</ul></details>` : ''}`;
+  const about = model.tab === 'mei' ? '' : `<p class="va-note">Số liệu chốt ${day(d.cashflow.as_of)}, kỳ ${day(d.cashflow.period_start)} đến ${day(d.cashflow.period_end)}, ${d.cashflow.orders} đơn. ${tag(d.source_mode === 'synthetic' ? 'Dữ liệu mô phỏng' : d.source_mode, 'warn')}</p>`;
+  return `<div class="va-tabs" role="tablist">${Object.entries(TABS).map(([key, label]) => `<button type="button" role="tab" aria-selected="${model.tab === key}" data-va="tab:${key}">${label}</button>`).join('')}</div>
+    ${about}<div role="tabpanel" aria-label="${TABS[model.tab]}">${model.tab === 'mei' ? Finora.views.complaints.html(model.mei, model.busy) : model.tab === 'insights' ? summary(d.cashflow) : model.tab === 'detect' ? incidents(d) : prevent(d)}</div>
+    ${d.runs.length && model.tab !== 'mei' ? `<details class="va-history"><summary>Các lần chạy thử (${d.runs.length})</summary><ul>${d.runs.map(r => `<li><button type="button" class="va-button" data-va="run:${esc(r.run_id)}">${esc(r.run_id)}</button> ${esc((VERDICTS[r.verdict] || [r.verdict])[0])}${r.is_current ? '' : ' (phiên dữ liệu cũ)'}</li>`).join('')}</ul></details>` : ''}`;
 }
 
-const render = () => '<section class="vnpt-assurance"><header><h1>Finora Radar</h1><p>Vì sao tiền về ít hơn tiền bán, và cần làm gì tiếp theo.</p></header><div data-assurance></div></section>';
+const render = () => '<section class="vnpt-assurance"><header><h1>Finora</h1><p>Truy tận gốc. Hỏi vừa đủ.</p></header><div data-assurance></div></section>';
 function draw() { if (root) root.innerHTML = body(); }
 
 const path = (shop, tail) => `/api/merchants/${encodeURIComponent(shop)}/assurance${tail}`;
@@ -260,15 +260,39 @@ async function load() {
     model.error = /404/.test(error.message) || error.status === 404 ? 'Finora Radar chưa được bật trên máy chủ.' : message(error);
   }
   draw();
+  if (model.tab === 'mei' && !model.error) return complaints();
+}
+
+const complaints = () => ask('/mei', undefined, answer => { model.mei.data = answer; model.mei.error = ''; },
+  error => { model.mei.error = message(error); });
+
+async function complaintAct(name, id) {
+  const m = model.mei, at = `/mei/cases/${encodeURIComponent(name === 'replay' ? m.open : id)}`, mine = token;
+  const failed = error => { m.error = message(error); };
+  if (name === 'cross') { m.cross = !m.cross; return draw(); }
+  if (name === 'open') return ask(at, undefined, answer => { Object.assign(m, { open: id, file: answer, replay: null, ai: null, sent: '' }); }, failed);
+  if (name === 'replay') return ask(`${at}?replay=${encodeURIComponent(id)}`, undefined, answer => { m.replay = answer.replay; }, failed);
+  if (name === 'ai') return ask(`${at}/model`, undefined, answer => { m.ai = answer; }, failed);
+  if (['shadow', 'activate', 'suspend'].includes(name)) {
+    await send(`/mei/lessons/${encodeURIComponent(id)}/${name}`, {}, () => {}, failed);
+  } else {
+    const last = m.file.runs.at(-1), read = last?.stop_reason === 'WAITING' ? last.steps.length : 0;
+    // The step count comes from the server's last answer, so a repeated click never skips a source.
+    await send(`${at}/run`, { cross_check: m.cross, ...(name === 'step' && { steps: read + 1 }), ...(name === 'later' && { later: true }) },
+      answer => { m.file.runs.push(answer); m.ai = null; m.sent = ''; }, failed);
+  }
+  if (mine === token && !m.error) return complaints();
 }
 
 function act(action) {
   const [name, ...rest] = action.split(':'), id = rest.join(':');
-  if (name === 'reload') { const tab = model.tab; model = { ...fresh(model.shop), tab }; draw(); return load(); }
+  if (name === 'reload') { const tab = model.tab; model = fresh(model.shop, tab); draw(); return load(); }
   if (name === 'tab') model.tab = id;
   if (name === 'bucket') model.open = model.open === id ? '' : id;
+  if (name === 'tab' && id === 'mei' && !model.mei.data && !model.busy) return complaints();
   if (['tab', 'bucket'].includes(name)) return draw();
   if (model.busy) return;
+  if (name === 'mei') return complaintAct(rest[0], rest.slice(1).join(':'));
   if (name === 'plan' || name === 'read') {
     const plan = model.plans[id], seen = plan ? [...plan.read.map(r => r.evidence_id), ...(plan.next ? [plan.next.evidence_id] : [])] : [];
     return ask(`/incidents/${encodeURIComponent(id)}/plan?seen=${encodeURIComponent(seen.join(','))}`, undefined, answer => { model.plans[id] = answer; delete model.ai[id]; });
@@ -295,6 +319,12 @@ function act(action) {
 
 function submit(form) {
   const values = Object.fromEntries(new FormData(form));
+  if (form.dataset?.vaForm === 'mei') {
+    const m = model.mei, payload = { verdict: values.verdict || null, first_source: values.first_source || null, note: values.note || '' };
+    if (!payload.verdict && !payload.first_source) { m.sent = 'Hãy chọn kết luận hoặc nguồn nên đọc trước.'; return draw(); }
+    return Promise.resolve(send(`/mei/cases/${encodeURIComponent(m.open)}/feedback`, payload, () => { m.sent = 'Đã lưu ý kiến, chưa dùng làm nhãn đúng.'; },
+      error => { m.error = message(error); })).then(() => m.error || complaints());
+  }
   if (form.dataset?.vaForm === 'terms') {
     model.terms = values; model.scenario = null;
     model.termsError = values.bps || values.days ? '' : 'Hãy nhập phí mới hoặc số ngày mới.';
@@ -313,9 +343,9 @@ function submit(form) {
   });
 }
 
-function mount(node, shop = Finora.state.store.state.store) {
+function mount(node, shop = Finora.state.store.state.store, tab = 'mei') {
   root = node;
-  model = fresh(shop); // never show another shop's figures while loading
+  model = fresh(shop, tab); // never show another shop's figures while loading
   node.addEventListener('click', event => {
     const target = event.target.closest('[data-va]');
     if (target) act(target.dataset.va);
