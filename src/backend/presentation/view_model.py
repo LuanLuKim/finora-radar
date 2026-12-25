@@ -52,6 +52,7 @@ FINDING_VI = {
     "CV-01": "Chưa đủ giấy tờ để kết luận đơn này.",
     "DX-MAP-01": "Phần mềm bán hàng và cổng thanh toán ghi khoản tiền này cho hai đơn khác nhau. Tạm tính theo cổng thanh toán.",
     "DX-PART-01": "Hàng đã giao nhưng khách mới trả một phần tiền.",
+    "DX-PART-02": "Hàng đã giao nhưng tổng tiền khách đã trả ít hơn giá trị đơn.",
     "DX-TRF-02": "Một khoản tiền vào tài khoản khớp số tiền và ngày của nhiều đơn. Chưa đủ căn cứ chọn đơn nào.",
     "DX-TRF-03": "Hàng đã giao, đơn còn chờ chuyển khoản. Có tiền khách chuyển vào quanh ngày đó nhưng chưa rõ trả cho đơn nào.",
     "DX-TRF-01": "Ngân hàng đã nhận một khoản chuyển khoản khớp với đơn này, chỉ cần gắn tiền vào đơn.",

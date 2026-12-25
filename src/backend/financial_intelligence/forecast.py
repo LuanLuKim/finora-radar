@@ -104,6 +104,12 @@ def charge_terms(ix: MatchIndex, policy: PolicySnapshot, order: Record) -> dict[
     return terms
 
 
+def charge_forecasts(ix: MatchIndex, policy: PolicySnapshot, order: Record, pays: list[Record]) -> dict[str, ExpectedFacts] | None:
+    """Terms and due date of each charge on its own. None when one of them has no resolved contract."""
+    legs = {pay.key: _forecast_capture(ix, policy, order, pay) for pay in pays}
+    return legs if all(leg.components is not None for leg in legs.values()) else None
+
+
 def _split_forecast(ix: MatchIndex, policy: PolicySnapshot, order: Record, tenders: list[Record]) -> ExpectedFacts:
     """Price processing per transaction. Invoice-level amounts are recognized once."""
     legs = [_forecast_capture(ix, policy, order, pay) for pay in tenders]

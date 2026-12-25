@@ -16,7 +16,7 @@ _CHARGE = dict(txn_id=_TXN, account=('Tài khoản', ('account', 'số tài kho�
                at=('Thời điểm', ('at', 'thời gian', 'thời gian giao dịch'), True), status=('Trạng thái', ('status',), True))
 _BILL = ('Mã hóa đơn', ('invoice_id', 'hóa đơn'), True)
 COLUMNS = {
-    'LEDGER': _CHARGE, 'BANK': _CHARGE, 'REVERSALS': dict(txn_id=_TXN, amount_vnd=_AMOUNT),
+    'LEDGER': _CHARGE, 'BANK': _CHARGE, 'REVERSALS': dict(txn_id=_TXN, amount_vnd=_AMOUNT, status=(*_CHARGE['status'][:2], False)),
     'ALLOCATION': dict(txn_id=_TXN, invoice_id=_BILL, period=('Kỳ', ('period', 'kỳ đối soát'), True)),
     'INVOICES': dict(txn_id=_TXN, invoice_id=_BILL, obligation_id=('Mã nghĩa vụ', ('obligation_id', 'nghĩa vụ'), False)),
 }

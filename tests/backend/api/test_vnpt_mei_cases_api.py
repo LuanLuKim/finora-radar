@@ -167,9 +167,10 @@ def test_cases_of_one_merchant_are_invisible_to_another(site):
     assert site('GET', f'/api/merchants/MCH-952/assurance/mei/cases/{case}')[0] in (403, 404)
 
 
-def test_a_notice_that_names_a_missing_entry_is_a_conflict(site):
+def test_a_notice_that_names_an_entry_nobody_has_is_provisional_and_asked_about(site):
     out = run(site, 'KN-09')
-    assert out['stop_reason'] == 'CONFLICT' and out['result']['verdict'] is None and 'BANK' in {m['source'] for m in out['result']['missing']}
+    assert out['result']['verdict'] == 'NOTICE_REPEATED' and out['result']['provisional'] == 'reference'      # ledger and bank agree, the customer is asked
+    assert [q['kind'] for q in out['questions']] == ['REFERENCE']
 
 
 def test_the_templates_can_be_read_back(site):

@@ -9,7 +9,7 @@ are only drawn when the capability from the Input Requirement Matrix holds.
 from __future__ import annotations
 
 from collections import defaultdict
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date
 
 from backend.common.canonical import digest
@@ -19,7 +19,7 @@ from backend.policy_catalog import PolicySnapshot
 from .actuals import OrderActuals, order_actuals
 from .context import EngineConfig, EvaluationContext
 from .customer_balance import RefundBalance, customer_balance
-from .forecast import expected_components, first_overdue_date, forecast_order, primary_capture
+from .forecast import charge_forecasts, expected_components, first_overdue_date, forecast_order, primary_capture
 from .matching import MatchIndex, transfer_block, transfer_credits
 from .model import Dim, ExpectedFacts, Finding, ImpactItem, Obligation, OrderState
 
@@ -149,6 +149,19 @@ def _customer_refund(bk: _Book, ix: MatchIndex, order: Record, a: OrderActuals, 
     bk.add("order", order.key, code, rule, summary, refs, impacts, None if st["unknown"] else -net,
            obligation=("refund_customer", "customer", gross, True, True), details=balance.details(), refund=balance)
     st.update(refund_gross=gross, money="excess")
+
+
+def _customer_debt(ix: MatchIndex, cfg: EngineConfig, order: Record, a: OrderActuals, has: dict) -> int:
+    """What the customer still owes on delivered goods, from the money captured and not from the partner's label.
+
+    A payment still pending, or a payments export that may lack rows, can explain the gap: nobody is chased then.
+    """
+    payable = order.get("customer_payable_vnd")
+    if (type(payable) is not int or not has["capture_absence"] or (order.get("fulfillment_status") or "") not in cfg.fulfilled_statuses
+            or any(p.get("status") in ("pending", "held") for p in ix.captures(order.key))
+            or any(p.key in ix.pay_conflict or type(p.get("amount_vnd")) is not int for p in a.ok_captures)):
+        return 0
+    return max(0, payable - sum(p.get("amount_vnd") for p in a.ok_captures))
 
 
 def _paid_status(ctx: EvaluationContext, order: Record) -> bool:
@@ -357,6 +370,20 @@ def diagnose(ctx: EvaluationContext, policy: PolicySnapshot, ix: MatchIndex, cap
             st["excess_sale"] = sum(part["original_vnd"] for part in balance.allocations
                                     if part["payment_id"] not in excluded)
 
+        debt = 0 if cancelled else _customer_debt(ix, cfg, o, a, has)
+        if debt:
+            bk.add(*scope, "PARTIAL_PAYMENT", "DX-PART-02", "goods delivered, successful captures total less than the payable amount",
+                   ev_order + [f"payments:{p.key}" for p in a.ok_captures],
+                   [(Dim.SHORTFALL, debt, "customer_payable", "payable - captured"),
+                    (Dim.CUSTOMER_DEBT, debt, "customer_payable", "payable - captured")], debt,
+                   obligation=("collect_from_customer", "customer", debt, False, False))
+            st["money"] = "short"
+        elif (not cancelled and not has["capture_absence"] and type(o.get("customer_payable_vnd")) is int
+              and (o.get("fulfillment_status") or "") in cfg.fulfilled_statuses
+              and sum(p.get("amount_vnd") or 0 for p in a.ok_captures) < o.get("customer_payable_vnd")):
+            unknown(["capture_absence"], "captures on file total less than the payable amount, but the payments export may lack rows")
+        paid_part = o.get("customer_payable_vnd") - debt if debt else None
+
         for b in a.provider_debits:
             amt = -(b.get("amount_vnd") or 0)
             bk.add(*scope, "CHARGEBACK", "DX-CB-01", "provider debited the account for this order",
@@ -373,10 +400,16 @@ def diagnose(ctx: EvaluationContext, policy: PolicySnapshot, ix: MatchIndex, cap
             _books(bk, ctx, policy, ix, o, f, a, excluded, st)
             continue
 
+        captured = sum(p.get("amount_vnd") or 0 for p in a.ok_captures)
+        if (method not in cfg.carrier_methods and (len(a.ok_captures) > 1 or captured != o.get("customer_payable_vnd"))
+                and None not in a.components_by_payment and (legs := charge_forecasts(ix, policy, o, a.ok_captures))):
+            _by_charge(bk, ctx, policy, ix, o, f, a, legs, excluded, st, unknown, has, oid in batch_review)
+            continue
+
         if a.received_lines:
             if oid in batch_review:
                 st["money"] = st["money"] or "batch_review"
-            _reconcile_received(bk, ctx, policy, ix, o, f, a, excluded, st)
+            _reconcile_received(bk, ctx, policy, ix, o, f, a, excluded, st, partial_paid=paid_part)
             continue
 
         # ---------------------------------------------------------------- nothing received yet
@@ -385,7 +418,7 @@ def diagnose(ctx: EvaluationContext, policy: PolicySnapshot, ix: MatchIndex, cap
             unknown([], "settlement references or totals require verification before attributing cash")
             continue
         due = f.due_with_grace
-        net = f.investigation_net_vnd
+        net = f.investigation_net_vnd - debt if debt and f.investigation_net_vnd is not None else f.investigation_net_vnd
         is_cod = method in cfg.carrier_methods
         need = "cod_remittance" if is_cod else "payout_absence"
         if due is None:
@@ -427,6 +460,53 @@ def diagnose(ctx: EvaluationContext, policy: PolicySnapshot, ix: MatchIndex, cap
     _cash_drawer(bk, ctx, ix, has, missing)
     _finalize_states(bk, ix, states, has)
     return bk.d
+
+
+# ---------------------------------------------------------------------------- one order, several charges
+def _by_charge(bk: _Book, ctx, policy, ix, o: Record, f: ExpectedFacts, a: OrderActuals, legs: dict, excluded: set[str], st, unknown,
+               has, in_batch_review: bool) -> None:
+    """Follow every charge until its own money arrives. One payout received says nothing about the others."""
+    arrived = [p for p in a.ok_captures if p.key in a.components_by_payment]
+    unclear = ix.ambiguous_settlements | ix.unbalanced_settlements
+    open_ = [p for p in a.ok_captures if p not in arrived
+             and not any(line.get("settlement_id") in unclear for line in ix.lines_by_payment.get(p.key, ()))]
+    if arrived:
+        if in_batch_review:
+            st["money"] = st["money"] or "batch_review"
+        kept = [p for p in arrived if p.key not in excluded]
+        if f.components is not None and kept:
+            facts = replace(f, components={**f.components, "payment_fee": sum(legs[p.key].components["payment_fee"] for p in kept)})
+            st["excess_sale"] = 0            # expected sale below is what these charges took, any excess included
+            _reconcile_received(bk, ctx, policy, ix, o, facts, a, excluded, st, books=not open_,
+                                partial_paid=sum(p.get("amount_vnd") for p in kept) + f.components["platform_subsidy"])
+    late, waiting = [], []
+    for p in open_:
+        due = legs[p.key].due_with_grace
+        if due is None or not has["payout_absence"]:
+            unknown(["payout_absence"], "payout of one charge cannot be confirmed with current coverage")
+            return
+        (late if ctx.as_of_date > due else waiting).append(p)
+    # Invoice-level deductions are recognized once, on the first charge of the order.
+    whole = lambda p: sum(legs[p.key].components[k] for k in ("commission", "withholding", "shipping_fee", "platform_subsidy")) if p is a.ok_captures[0] else 0
+    net = lambda rows: sum(p.get("amount_vnd") + legs[p.key].components["payment_fee"] + whole(p) for p in rows)
+    assumed = tuple(dict.fromkeys(x for p in open_ for x in legs[p.key].assumptions))
+    base = [f"sales_orders:{o.key}"]
+    if late:
+        amount, due = net(late), max(legs[p.key].due_with_grace for p in late)
+        bk.add("order", o.key, "SETTLEMENT_LATE", "DX-LATE-01", "successful capture, no payout line after due date + grace, not on hold",
+               base + [f"payments:{p.key}" for p in late], [(Dim.SHORTFALL, amount, "expected_net", "charges not paid out")], amount, assumed,
+               ("collect_from_partner", late[0].get("provider_code"), amount, False, False),
+               details={"due_with_grace": due, "payment_ids": [p.key for p in late]}, certainty="assumed" if assumed else "record_backed")
+        st["money"] = st["money"] if st["money"] in ("excess", "short") else "short"
+    if waiting:
+        amount, due = net(waiting), max(legs[p.key].due_with_grace for p in waiting)
+        recheck = first_overdue_date(min(legs[p.key].due_with_grace for p in waiting))
+        bk.add("order", o.key, "IN_TRANSIT", "DX-TRANSIT-01", "payout not due yet (within SLA + grace)",
+               base + [f"payments:{p.key}" for p in waiting], [(Dim.TRANSIT, amount, "expected_net", "charges not due yet")], 0, assumed,
+               ("watch", waiting[0].get("provider_code"), amount, False, False),
+               details={"due_with_grace": due, "recheck_on": recheck, "due_basis": "due_with_grace", "payment_ids": [p.key for p in waiting]})
+        st["transit"], st["recheck"] = amount, recheck
+        st["money"] = st["money"] if st["money"] not in (None, "received") else "in_transit"
 
 
 # ---------------------------------------------------------------------------- held
@@ -476,7 +556,7 @@ def _completed_refunds(ctx: EvaluationContext, actual: OrderActuals) -> int | No
 
 
 def _reconcile_received(bk: _Book, ctx, policy, ix, o: Record, f: ExpectedFacts, a: OrderActuals,
-                        excluded: set[str], st, partial_paid: int | None = None) -> None:
+                        excluded: set[str], st, partial_paid: int | None = None, books: bool = True) -> None:
     oid = a.order_id
     if not a.received_lines:
         return
@@ -563,7 +643,8 @@ def _reconcile_received(bk: _Book, ctx, policy, ix, o: Record, f: ExpectedFacts,
                                               f"residual {total} on {sorted(residual)}"))
 
     st["money"] = st["money"] or "received"
-    _books(bk, ctx, policy, ix, o, f, a, excluded, st)
+    if books:                               # with a payout still on its way the ledger is ahead of the settlement
+        _books(bk, ctx, policy, ix, o, f, a, excluded, st)
 
 
 # ---------------------------------------------------------------------------- books

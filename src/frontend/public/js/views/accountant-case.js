@@ -461,6 +461,30 @@
       ${total > ways.length ? `<p class="ac-muted">Còn ${total - ways.length} cách khác chưa hiển thị.</p>` : ''}</section>`;
   }
 
+  // Khách báo bị trừ hai lần: mã kiểm chéo các nguồn, AI chỉ đọc thư. Số tiền và kết luận đối soát không đổi.
+  const SENDERS = { GATEWAY: 'Cổng thanh toán', BANK: 'Ngân hàng của khách', RECON: 'Bộ phận đối soát', SELLER: 'Kế toán cửa hàng', SUPPORT: 'Chăm sóc khách hàng', CUSTOMER: 'Khách hàng' };
+  const USABLE = { OK: 'Đã đối chiếu', LAGGING: 'Chưa cập nhật đủ', EMPTY: 'Thiếu dòng của giao dịch', UNAVAILABLE: 'Chưa có', STALE: 'Thuộc kỳ khác' };
+  function doubleCharge(data) {
+    const found = data.report?.trace?.double_charge;
+    if (!found) return '';
+    const state = found.differs ? chip('Khác với đối soát', 'red') : !found.verdict ? chip('Chưa kết luận') : found.provisional ? chip('Kết luận tạm') : chip('Đã đối chiếu', 'green');
+    return `<section class="ac-settle" aria-label="Kiểm tra trừ tiền hai lần"><h5>Có thu hai lần không? ${state}</h5>
+      <p><b>${text(found.title)}</b></p>
+      ${found.refs.length ? `<p>${found.refs.map((ref) => `<span>${refLink(ref)}</span>`).join(' ')}</p>` : ''}
+      ${found.sources.length ? `<ul class="ac-list">${found.sources.map((row) => `<li>${text(row.title)}: ${text(USABLE[row.status] || 'Chưa dùng được')}</li>`).join('')}</ul>` : ''}
+      ${found.letters_used.map((row) => `<p>Thư của ${text(row.sender)}: “${text(row.quote)}”</p>`).join('')}
+      ${found.letters_refused.map((row) => `<p class="ac-muted">Không dùng thư ${text(row.letter)}: ${text(row.why)}.</p>`).join('')}
+      ${found.letter_agent === 'FAILED' ? '<p class="ac-muted">AI chưa đọc được thư. Hãy điều tra lại sau ít phút.</p>' : ''}
+      <p class="ac-muted">Phần này không đổi số tiền hay kết quả đối soát.</p>${closed(data) ? '' : btn('letter', 'Nhập thư trả lời')}</section>`;
+  }
+
+  function letterForm() {
+    return `<label>Ai viết thư này?<select name="sender" required><option value="">Chọn người viết</option>${Object.entries(SENDERS).map(([key, name]) => `<option value="${key}">${name}</option>`).join('')}</select></label>
+      <label>Tiêu đề<input name="subject" maxlength="160"></label>
+      <label>Nội dung<textarea name="text" rows="5" minlength="5" maxlength="3000" required placeholder="Dán nguyên văn, giữ mã giao dịch"></textarea></label>
+      <p>Lời của khách và nhân viên hỗ trợ chỉ để tham khảo. Kết luận dựa vào thư luôn là kết luận tạm.</p>`;
+  }
+
   // Tên thật chỉ có ở đây, cho kế toán của cửa hàng. AI chỉ đọc nhãn.
   function people(data) {
     const rows = data.people || [];
@@ -513,7 +537,7 @@
       : guard?.verdict === 'pass' && report.source === 'ai' ? 'Diễn giải của AI đã qua kiểm tra.'
         : report?.source === 'fallback' ? 'Kết quả từ chứng từ hiện có.' : '';
     const body = report
-      ? `${explanation ? `<p class="ai-prose">${render(explanation)}</p>` : ''}${people(data)}${passed ? allocations(report) : ''}${settling(data)}${claims('supporting', 'Bằng chứng ủng hộ')}${claims('contradicting', 'Bằng chứng mâu thuẫn')}${trials(report)}${report.missing_data.length ? `<h5>Còn thiếu</h5>${bullets(report.missing_data.map((gap) => `${String(gap.what).replace(/\.$/, '')}. Bên giữ: ${HOLDERS[gap.holder] || (gap.holder ? label(gap.holder) : 'chưa rõ')}`))}` : ''}${report.questions_for_accountant.length ? `<h5>Cần bạn trả lời</h5>${bullets(report.questions_for_accountant)}` : ''}`
+      ? `${explanation ? `<p class="ai-prose">${render(explanation)}</p>` : ''}${people(data)}${doubleCharge(data)}${passed ? allocations(report) : ''}${settling(data)}${claims('supporting', 'Bằng chứng ủng hộ')}${claims('contradicting', 'Bằng chứng mâu thuẫn')}${trials(report)}${report.missing_data.length ? `<h5>Còn thiếu</h5>${bullets(report.missing_data.map((gap) => `${String(gap.what).replace(/\.$/, '')}. Bên giữ: ${HOLDERS[gap.holder] || (gap.holder ? label(gap.holder) : 'chưa rõ')}`))}` : ''}${report.questions_for_accountant.length ? `<h5>Cần bạn trả lời</h5>${bullets(report.questions_for_accountant)}` : ''}`
       : '<p class="ac-muted">Chưa chạy điều tra sâu cho đơn này.</p>';
     const opinion = dispo ? `<p>${person(dispo.actor)} · ${data.human_review?.status === 'reported_remittance' ?
       'Báo đã chuyển COD' : label(dispo.disposition)} · ${text(dispo.note)}</p>` : '';
@@ -758,6 +782,7 @@
     execute,
     draftText,
     lessonForm,
+    letterForm,
     LESSON_SAYS,
     needsRevision,
     trail,

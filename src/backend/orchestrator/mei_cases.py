@@ -12,11 +12,13 @@ from pathlib import Path
 
 from backend.common.canonical import digest
 from backend.data_integration import complaint_sources as tables
-from backend.investigation import mei
+from backend.investigation import complaint_words, mei, mei_agent
 
 from .assurance import ZONE, _commit, _guard
 
 CASE, TABLE, RECEIPT, CONFIRMED = 'mei_case', 'mei_source', 'mei_receipt', 'mei_receipt_confirmed'
+WORDS, WORDS_OK = 'mei_statement', 'mei_statement_confirmed'
+LETTER = 'mei_letter'
 FOLDER = Path(__file__).resolve().parents[3] / 'datasets/vnpt'
 VN = timezone(timedelta(hours=7))
 RECEIPT_COST = 1                       # simulated units, reported apart from the sources
@@ -88,6 +90,30 @@ def attachments(store, mid: str, case_id: str) -> dict:
     confirmed = {r['receipt_id']: r for r in stored(store, mid, CONFIRMED, case_id)}
     return dict(sources=[{k: v for k, v in t.items() if k != 'rows'} | dict(row_count=len(t['rows'])) for t in stored(store, mid, TABLE, case_id)],
                 receipts=[{k: v for k, v in r.items() if k != 'text'} | dict(confirmed=confirmed.get(r['receipt_id'])) for r in stored(store, mid, RECEIPT, case_id)])
+
+
+def statements(store, mid: str, case_id: str) -> list[dict]:
+    confirmed = {r['statement_id']: r for r in stored(store, mid, WORDS_OK, case_id)}
+    return [dict(r, confirmed=confirmed.get(r['statement_id'])) for r in stored(store, mid, WORDS, case_id)]
+
+
+def claims(store, mid: str, case_id: str) -> list[dict]:
+    """What a person confirmed the customer to have said, oldest first. A reading nobody confirmed is not used."""
+    return [{k: r.get(k) for k in ('says', 'unsure', 'amount_vnd', 'refunded')} for r in stored(store, mid, WORDS_OK, case_id)]
+
+
+def says(store, mid: str, case_id: str) -> str | None:
+    rows = claims(store, mid, case_id)
+    return rows[-1]['says'] if rows else None
+
+
+def letters(store, mid: str, case_id: str) -> list[dict]:
+    """Letters and notes about this case, oldest first. They do not move the moment the tables are read at."""
+    return stored(store, mid, LETTER, case_id)
+
+
+def sample_letters(case_id: str) -> list[dict]:
+    return [x for x in load('mei-letters.json') if x['case_id'] == case_id]
 
 
 def receipt_modes(store, mid: str, case_id: str, as_of: str) -> dict[str, int]:
@@ -171,3 +197,58 @@ def confirm_receipt(store, state: dict, principal, case_id: str, receipt_id: str
     payload = dict(receipt_id=receipt_id, case_id=case_id, mode=draft['mode'], fields=fields, matches=fits, notice=place if fits else None,
                    edited=sorted(k for k in fields if draft['fields'].get(k) not in (None, fields[k])), confirmed_by=principal.account_id, at=now())
     return _commit(store, mid, principal, release, request, version, mark, CONFIRMED, receipt_id, payload, payload)
+
+
+def attach_words(store, state: dict, principal, case_id: str, body: dict, reading: dict) -> dict:
+    """Keep the customer's own words with what the model read in them, as a draft."""
+    release, mid = state['release'], state['ctx'].merchant_id
+    request, version = _guard(body, {'text'}, release)
+    case_of(store, mid, case_id)
+    text = words(body)
+    mark = digest(['mei-words', case_id, text])                      # the model may read twice, the request is still the same one
+    key = 'LK-' + digest([mid, request, mark])[:12]
+    payload = dict(reading, statement_id=key, case_id=case_id, text=text, created_by=principal.account_id, at=now())
+    return _commit(store, mid, principal, release, request, version, mark, WORDS, key, payload, payload)
+
+
+def attach_letter(store, state: dict, principal, case_id: str, body: dict) -> dict:
+    """A reply or a note somebody wrote about the case. Kept as it is: the agent reads it, code decides what it may prove."""
+    release, mid = state['release'], state['ctx'].merchant_id
+    request, version = _guard(body, {'sender', 'subject', 'text', 'sample'}, release)
+    case_of(store, mid, case_id)
+    if body.get('sample') is True:
+        given = [{k: x[k] for k in ('sender', 'subject', 'text', 'at')} for x in sample_letters(case_id)]
+        if not given:
+            raise KeyError('no sample')
+        if any(x['prepared'] for x in letters(store, mid, case_id)):
+            raise ValueError('Đã nạp thư mẫu của ca này.')
+    else:
+        if body.get('sender') not in mei_agent.SENDERS:
+            raise ValueError('Chọn người viết thư.')
+        squeeze = lambda v: ' '.join(v.split()) if isinstance(v, str) else ''
+        given = [dict(sender=body['sender'], subject=_text(squeeze(body.get('subject')) or 'Không có tiêu đề', 160, 'Tiêu đề'),
+                      text=_text(squeeze(body.get('text')), 3000, 'Nội dung thư', 5))]
+    mark = digest(['mei-letter', case_id, given])
+    base = 'THU-' + digest([mid, request, mark])[:8].upper()
+    rows = [dict(dict(at=now(), **x) if 'at' not in x else x, letter=f'{base}-{i}', case_id=case_id, prepared='at' in x, created_by=principal.account_id) for i, x in enumerate(given, 1)]
+    return _commit(store, mid, principal, release, request, version, mark, LETTER, rows[0]['letter'], rows[0], dict(case_id=case_id, letters=rows),
+                   [(LETTER, r['letter'], r, 0) for r in rows[1:]])
+
+
+def words(body: dict) -> str:
+    text = body.get('text')
+    return _text(' '.join(text.split()) if isinstance(text, str) else '', 1000, 'Lời khách', 5)
+
+
+def confirm_words(store, state: dict, principal, case_id: str, statement_id: str, body: dict) -> dict:
+    release, mid = state['release'], state['ctx'].merchant_id
+    request, version = _guard(body, {'says'}, release)
+    draft = next((r for r in stored(store, mid, WORDS, case_id) if r['statement_id'] == statement_id), None)
+    if draft is None:
+        raise KeyError('unknown statement')
+    if body.get('says') not in (None, *complaint_words.SAYS):
+        raise ValueError('Chọn điều khách nói.')
+    mark = digest(['mei-words-ok', statement_id, body.get('says')])
+    payload = dict(statement_id=statement_id, case_id=case_id, says=body.get('says'), changed=body.get('says') != draft['says'],
+                   unsure=draft['unsure'] and not body.get('says'), amount_vnd=draft['amount_vnd'], refunded=draft['refunded'], confirmed_by=principal.account_id, at=now())
+    return _commit(store, mid, principal, release, request, version, mark, WORDS_OK, statement_id, payload, payload)

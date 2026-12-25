@@ -12,7 +12,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 ALLOWED = ('src', 'scripts/vnpt', 'datasets/vnpt', 'docs/vnpt', 'scripts/setup_policy_ocr.py', '.env.example', 'pyproject.toml')
-SKIPPED = ('src/frontend/public/js/data/mock-api',)
+# The last ones build on the old sample package or on files outside the export, so they run in the working repository only.
+SKIPPED = ('src/frontend/public/js/data/mock-api', 'scripts/vnpt/check_all.sh', 'scripts/vnpt/finrca_feasibility.py',
+           'scripts/vnpt/settled_lot.py', 'scripts/vnpt/lot_bench.py',
+           'tests/backend/financial_intelligence/test_vnpt_settled_lot.py')
 # Finora reads these lists at import time. The old store ids are dropped and the stores come from the environment.
 EMPTIED = ('src/backend/api/demo-stores.txt', 'src/backend/api/demo-cases.txt')
 # test_boundaries.py compares code with the old design documents, so it runs in the working repository only.

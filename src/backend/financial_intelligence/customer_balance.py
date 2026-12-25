@@ -19,6 +19,32 @@ def capture_parts(captures: list[Record], payable: int):
         payable -= applied
 
 
+UNATTRIBUTED = "refund cannot be attributed to excess on its original charge"
+
+
+def refunded_last(captures: list[Record], refunds) -> list[Record]:
+    """Which charge is the extra one, tried only when taking charges in order leaves a refund without a home.
+
+    A charge returned in full paid for nothing, whoever made it. Identical charges (payer, partner, method, amount) are
+    interchangeable. Any other charge keeps its chronological place, so a partial refund never moves between payers.
+    """
+    def reversed_in_full(p):
+        back = sum(row.get("amount_vnd") or 0 for row in refunds.get(p.key, ()) if row.get("status") in ("completed", "pending"))
+        return bool(back) and back == p.get("amount_vnd")
+
+    captures = sorted(captures, key=reversed_in_full)
+    same = lambda p: (p.get("payer_name"), p.get("provider_code"), p.get("method_code"), p.get("amount_vnd"))
+    active = lambda p: any(row.get("status") in ("completed", "pending") for row in refunds.get(p.key, ()))
+    slots = defaultdict(list)
+    for i, pay in enumerate(captures):
+        slots[same(pay) if pay.get("payer_name") else pay.key].append(i)
+    out = list(captures)
+    for places in slots.values():
+        for i, pay in zip(places, sorted((captures[i] for i in places), key=active)):
+            out[i] = pay
+    return out
+
+
 @dataclass(frozen=True)
 class RefundBalance:
     original_vnd: int = 0
@@ -69,6 +95,14 @@ def customer_balance(ctx: EvaluationContext, ix: MatchIndex, oid: str) -> Refund
     for refund in ix.refunds_by_order.get(oid, ()):
         pid = refund.get("payment_id")
         refunds[ix.payment_alias.get(pid, pid)].append(refund)
+    first = _allocate_refunds(ctx, ix, captures, payable, original, refunds)
+    if first.conflict != UNATTRIBUTED:
+        return first
+    second = _allocate_refunds(ctx, ix, refunded_last(captures, refunds), payable, original, refunds)
+    return first if second.conflict else second
+
+
+def _allocate_refunds(ctx: EvaluationContext, ix: MatchIndex, captures: list[Record], payable: int, original: int, refunds) -> RefundBalance:
     allocations, failed = [], []
     settled_total = pending_total = 0
     for pay, _, excess in capture_parts(captures, payable):
@@ -90,7 +124,7 @@ def customer_balance(ctx: EvaluationContext, ix: MatchIndex, oid: str) -> Refund
             elif status != "cancelled":
                 return RefundBalance(conflict="unrecognized refund status")
         if settled + pending > excess:
-            return RefundBalance(conflict="refund cannot be attributed to excess on its original charge")
+            return RefundBalance(conflict=UNATTRIBUTED)
         # A deduction is corroboration, never another customer payment. A contradictory
         # deduction must be resolved before a new refund can be proposed.
         deductions = [line.get("amount_vnd") for line in ix.lines_by_payment.get(pay.key, ())

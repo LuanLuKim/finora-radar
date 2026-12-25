@@ -1121,6 +1121,14 @@
           }
           return;
         }
+        if (cmd === 'letter') {
+          const path = casePath(), release_id = detail.case.release_id;
+          modal('Nhập thư trả lời', pieces.letterForm(), 'Lưu và điều tra lại', async (values) => {
+            await api.request(path + '/letters', { release_id, sender: values.sender, subject: values.subject, text: values.text });
+            await write(path + '/investigation/run', {}, 'Đã đọc thư và cập nhật báo cáo.');
+          }, 'Đang đọc thư và điều tra lại. Có thể mất khoảng một phút.');
+          return;
+        }
         if (cmd === 'note') {
           const key = detail.case.case_key;
           modal(

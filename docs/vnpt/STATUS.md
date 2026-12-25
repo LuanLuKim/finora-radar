@@ -1,10 +1,12 @@
 # Trạng thái
 
-Phát triển từ Finora `8ef0d00`. Bản này đạt 284 test Python và 31 test giao diện (24/12/2026).
+Phát triển từ Finora `8ef0d00`. Bản này đạt 365 test Python và 36 test giao diện (25/12/2026).
 
 | Mốc | Phần đã có | Còn thiếu |
 |---|---|---|
 | **MEI** (chính) | Điều tra khiếu nại hai thông báo trừ tiền: lập khiếu nại, nạp 5 loại nguồn, đọc biên nhận, chọn nguồn, dừng khi đủ, giữ mở, nhận chứng từ muộn, bài học có thử và tạm dừng, chuyển hồ sơ, xác minh độc lập, bảng chấm | SmartReader thật, tự lấy dữ liệu từ hệ thống nguồn, một giao dịch trả nhiều hóa đơn, đo thời gian với chuyên viên thật |
+| **Hướng C** (trong MEI) | Kiểm trạng thái nguồn trước khi đọc, nguồn thứ hai theo số tiền hoặc nguy cơ học được, nhãn kết luận tạm, Gemma tách ý lời khách, tìm mâu thuẫn và soạn câu hỏi cho đúng người | Lời khách và câu trả lời thật, nhắc tự động khi có câu trả lời |
+| **Gom ca, treo ca** (trong MEI) | Chạy nhiều ca một lần, mỗi sổ chỉ mở một lần. Ca thiếu sổ được giữ lại và chạy lại khi tệp được tải lên. Mâu thuẫn hoặc sắp hết hạn thì báo cần người | Tự lấy sổ từ hệ thống nguồn |
 | Quy định (mở rộng 1) | Hạn xử lý theo Điều 6 Thông tư 15/2024, dẫn nguyên văn, tìm trong quy định và thông báo đối tác | Pháp chế duyệt luật, tìm theo nghĩa, Policy Agent |
 | Nguyên nhân chung (mở rộng 4, 5) | Gom khiếu nại theo nguồn hỏng, không đọc lại, soạn một yêu cầu chung. Từ 3 ca đọc sai mã thì đề xuất luật, thử phá bằng H4, thử trên khiếu nại, người khác duyệt | Chỉ một loại luật (bỏ tiền tố), nhiều kiểu lỗi lặp lại khác |
 | D1 | Bộ sinh, H1, 9 trường dòng tiền, API, màn hình | — |

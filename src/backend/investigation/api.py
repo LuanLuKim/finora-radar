@@ -18,6 +18,7 @@ from backend.shared_state.zones import ZoneStore
 
 from backend.policy_engine import service as policy_engine
 from backend.policy_engine.projections import investigation_view, investigation_playbook as _playbook
+from . import double_charge
 from .agent import EVIDENCE_PROFILE, investigate
 from .scope import CaseScope
 from .settle import SETTLE_VERSION, settling
@@ -117,8 +118,11 @@ def run_investigation(store: ZoneStore, ctx: EvaluationContext, release: Financi
                              scope.review_binding])
     if scope.hypothesis_tests:
         policy_version = digest([policy_version, scope.hypothesis_tests])
-    if model == 'cx/gpt-6.1-terra':
+    if model == 'cx/gpt-6.1-terra' or getattr(llm, 'reads_case_file', False):
         policy_version = digest([policy_version, EVIDENCE_PROFILE])
+    notes = double_charge.letters(store, mid, case_key) if use_wording and not ablation and double_charge.trigger(scope) else None
+    if notes is not None:
+        policy_version = digest([policy_version, double_charge.DOUBLE_VERSION, [row['letter'] for row in notes]])
     key = cache_key(prompt.agent, case_version, knowledge_version, policy_version, prompt.prompt_version, model)
     artifact_key = case_key if not ablation else f'{case_key}/fallback'
     current = store.get_entry('Z4a', REPORT_KIND, mid, artifact_key)
@@ -129,8 +133,11 @@ def run_investigation(store: ZoneStore, ctx: EvaluationContext, release: Financi
             return report
     reads = _knowledge_reads(store, scope, as_of, ctx, release, llm, mode) if use_knowledge else KnowledgeReads(
         lambda subject: [], lambda: [], lambda: [])
-    tools = InvestigationTools(scope, investigation_view(ctx, scope), reads, _playbook,
-                               snapshot_pii(scope, ctx.snapshot))
+    private = snapshot_pii(scope, ctx.snapshot)
+    if notes is not None:
+        # Before the agent starts, so it reads the checked answer instead of guessing one.
+        scope.double_charge = double_charge.check(scope, notes, llm=llm, mode=mode, known=private)
+    tools = InvestigationTools(scope, investigation_view(ctx, scope), reads, _playbook, private)
     if mode != 'off' and use_wording:
         scope.widen()
     report = investigate(tools, prompt, f'INV-{uuid4().hex}', key, llm, mode, force_fallback=ablation,
@@ -140,6 +147,8 @@ def run_investigation(store: ZoneStore, ctx: EvaluationContext, release: Financi
         scope.widen()
         if choice := settling(scope, report.trace.get('proposed_links', ())):
             report.trace['settling'] = choice
+    if scope.double_charge:
+        report = double_charge.add_to(report, scope.double_charge)
     if policy['guidance']:
         # Local evidence reminders never become model input, findings or financial facts.
         report.trace['policy_evidence'] = policy['guidance']

@@ -12,7 +12,9 @@ from backend.contracts.models import InvestigationReport
 from backend.governance.output_guard import review_output
 
 from .briefing import briefing
+from .commands import without_commands
 from .case_file import TEXT_FIELD, legend
+from .double_charge import brief
 from .fallback import fallback_report
 from .recheck import hypotheses, signs, singled_out
 from .simulation import compact
@@ -66,7 +68,7 @@ def investigate(tools: InvestigationTools, prompt: Prompt, report_id: str, key: 
     """Run a candidate through C11 before constructing the report."""
     scope = tools.scope
     initial = {}
-    if mode != 'off' and llm and llm.model == 'cx/gpt-6.1-terra' and not force_fallback:
+    if mode != 'off' and llm and (llm.model == 'cx/gpt-6.1-terra' or getattr(llm, 'reads_case_file', False)) and not force_fallback:
         tools, initial = _first_reads(tools, wording=wording)
     if mode != 'off' and (refs := scope.trial.refs()):
         initial['open_allocations'] = refs
@@ -74,6 +76,8 @@ def investigate(tools: InvestigationTools, prompt: Prompt, report_id: str, key: 
         initial['bill_and_money_times'] = dict(how_to_read=HOW_TO_READ, credits=clock)
     if mode != 'off' and wording and (ways := hypotheses(scope)):
         initial['hypotheses_reconciled'] = ways
+    if mode != 'off' and scope.double_charge:
+        initial['charged_twice_checked_by_code'] = brief(scope.double_charge)
     if mode != 'off':
         # Standing knowledge belongs to the instructions, not to the case data. The stored prompt file stays fixed.
         prompt = replace(prompt, system=prompt.system + briefing(tools))
@@ -105,6 +109,8 @@ def investigate(tools: InvestigationTools, prompt: Prompt, report_id: str, key: 
     if result.source != 'ai':
         return replace(base, model=result.model, trace={**trace, 'source': 'fallback'})
     report = checked_report(base, result.payload, tools, result.model)
+    if getattr(llm, 'checks_commands', False) and report.trace.get('proposed_links'):
+        report = without_commands(report, tools, llm)
     refused = report.trace.get('rejected_links', ())
     if report.source == 'ai' and refused and not report.trace.get('proposed_links') and not retry:
         # Its match failed a check code can run. Say which one and let it look for another explanation, once.
@@ -134,6 +140,8 @@ def investigate(tools: InvestigationTools, prompt: Prompt, report_id: str, key: 
             facts['every_way_the_money_fits'] = [dict(links=[f'{source} -> {target}' for source, target in sorted(plan)], **signs(scope, plan)) for plan in plans[:12]]
         if wording and (clock := timing(scope)):
             facts['minutes_from_bill_to_money'] = clock
+        if scope.double_charge:
+            facts['charged_twice_checked_by_code'] = brief(scope.double_charge)
         output = dict(explanation=report.explanation, assessment=report.ai_assessment,
                       reasoning=_reasons(report, tools.sensitive),
                       questions=report.questions_for_accountant,

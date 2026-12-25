@@ -26,6 +26,8 @@ WORLDS['doi_nguon'] = {'P01': WORLDS['theo_cong']['P03'], 'P02': dict(WORLDS['th
 CHANGED = [dict(WORLDS['theo_cong'], P03=dict(WORLDS['theo_cong']['P03'], ALLOCATION=table, INVOICES=bills))
            for table, bills in (((.85, .3), .9), ((.85, .95), .6))]
 MIX = {'P01': (.45, .2, .25, .1), 'P02': (.2, .4, .15, .25), 'P03': (.3, .15, .45, .1)}
+# Assumed: how customers put it when one bill was paid, and when two were. The rest does not say. Two in ten are simply mistaken.
+SAYS = {False: (.55, .05), True: (.25, .30)}
 WRONG_TABLE = .03                     # the allocation is of the right period and still wrong
 
 
@@ -48,8 +50,8 @@ def make(name: str, seed: int, count: int, split: str, world: dict | None = None
 
 
 def case(cid: str, mid: str, partner: str, kind: str, times: tuple, amount: int, ok: dict, *, wrong=False, partial=False, noise=False,
-         conflict=False, resolve=None, title='') -> dict:
-    """``wrong`` damages the allocation table. ``resolve`` is the later moment at which the missing or right table arrives."""
+         conflict=False, resolve=None, title='', late=('ALLOCATION',), words='') -> dict:
+    """``wrong`` damages the allocation table. ``resolve`` is the later moment at which the tables in ``late`` arrive, or are corrected."""
     account, opened = f'ACC-{cid}', times[1] + timedelta(hours=20)
     now, month = opened + timedelta(days=1), times[0].strftime('%Y-%m')
     before = (times[0].replace(day=1) - timedelta(days=1)).strftime('%Y-%m')
@@ -61,8 +63,9 @@ def case(cid: str, mid: str, partner: str, kind: str, times: tuple, amount: int,
                          replaced_by=f'{cid}/{replaced_by}' if replaced_by else None, merchant_id=mid, fields=fields))
 
     for source in SOURCES:
-        usable = ok[source] or (resolve and source == 'ALLOCATION')
-        known = resolve if resolve and source == 'ALLOCATION' and not ok[source] else opened
+        arrives = resolve and source in late
+        usable = ok[source] or arrives
+        known = resolve if arrives and not ok[source] else opened
         if source == 'ALLOCATION':
             add('mei_state', 'STATE-ALLOCATION-OLD', opened, source=f'{source}:{partner}', case=cid, synced_to=now.isoformat(), period=before)
             if usable:
@@ -70,6 +73,8 @@ def case(cid: str, mid: str, partner: str, kind: str, times: tuple, amount: int,
         else:
             add('mei_state', f'STATE-{source}', opened, source=f'{source}:{partner}', case=cid, period=month,
                 synced_to=(now if ok[source] else times[0]).isoformat())
+            if arrives and not ok[source]:
+                add('mei_state', f'STATE-{source}-LATE', known, source=f'{source}:{partner}', case=cid, period=month, synced_to=resolve.isoformat())
     for i, txn in enumerate(txns):
         # A source that is behind shows only what it had: the second entry is not there yet.
         if ok['LEDGER'] or i == 0:
@@ -84,9 +89,9 @@ def case(cid: str, mid: str, partner: str, kind: str, times: tuple, amount: int,
                 txn_id=txn, invoice_id=f'HD-{cid}-{shown}', period=month)
             if fixed:
                 add('mei_allocation', f'ALLOCATION-{i + 1}-FIX', resolve, txn_id=txn, invoice_id=f'HD-{cid}-{bill}', period=month)
-        if ok['INVOICES']:
+        if ok['INVOICES'] or (resolve and 'INVOICES' in late):
             other = 1 if conflict else bill
-            add('mei_invoices', f'INVOICE-{i + 1}', opened, txn_id=txn, invoice_id=f'HD-{cid}-{other}', obligation_id=f'NV-{cid}-{other}')
+            add('mei_invoices', f'INVOICE-{i + 1}', opened if ok['INVOICES'] else resolve, txn_id=txn, invoice_id=f'HD-{cid}-{other}', obligation_id=f'NV-{cid}-{other}')
     back = amount if kind == 'REVERSED' else amount // 2 if partial else 0
     if back and ok['REVERSALS']:
         add('mei_reversals', 'REVERSAL-1', opened, txn_id=txns[1], amount_vnd=back)
@@ -99,6 +104,8 @@ def case(cid: str, mid: str, partner: str, kind: str, times: tuple, amount: int,
         complaint['later'] = (resolve + timedelta(minutes=1)).isoformat()
     if title:
         complaint['title'] = title
+    if words:
+        complaint['words'] = words
     charges = ok['LEDGER'] or ok['BANK']
     links = ok['ALLOCATION'] or ok['INVOICES']
     solvable = charges and (kind == 'NOTICE_REPEATED' or (ok['REVERSALS'] and (kind == 'REVERSED' or links)))
@@ -119,7 +126,7 @@ def demo() -> list[dict]:
             build('05', 'DOUBLE_CHARGE', ok=dict(ALLOCATION=False, INVOICES=False), resolve=later),
             build('06', 'TWO_OBLIGATIONS', 'P02', ok=dict(LEDGER=False)),
             build('07', 'TWO_OBLIGATIONS', 'P03'), build('08', 'DOUBLE_CHARGE', 'P03', wrong=True, resolve=later), clash,
-            *late_partner(build, later), *renamed_references(build)]
+            *late_partner(build, later), *renamed_references(build), *one_table(times, every, later)]
 
 
 def late_partner(build, later) -> list[dict]:
@@ -136,6 +143,19 @@ def renamed_references(build) -> list[dict]:
         for i, notice in enumerate(c['complaint']['notices'], 1):
             notice[2] = f"VQ-TX-{cid}-{1 if c['truth']['verdict'] == 'NOTICE_REPEATED' else i}"
     return out
+
+
+def one_table(times, every, later) -> list[dict]:
+    """One table is not enough: a large amount with a wrong table, a second table that comes late, and a customer whose words disagree."""
+    build = lambda n, amount, ok=None, partner='P01', **more: case(f'KN-{n}', 'MCH-951', partner, 'DOUBLE_CHARGE', times, amount, {**every, **(ok or {})},
+        title='Một hóa đơn, hai thông báo trừ tiền', **more)
+    return [build('17', 1_500_000, wrong=True), build('18', 1_500_000, dict(INVOICES=False), resolve=later, late=('INVOICES',)),
+            build('19', 500_000, dict(INVOICES=False), partner='P02', wrong=True, resolve=later, late=('INVOICES',), words='Tôi chỉ đặt một đơn duy nhất, app báo lỗi nên bấm lại, giờ thấy trừ hai lần.')]
+
+
+def said(seed: int, item: dict) -> str | None:
+    draw, (one, two) = rng_for(seed, 'mei-words', item['complaint']['case_id'], '').random(), SAYS[item['truth']['verdict'] == 'TWO_OBLIGATIONS']
+    return 'ONE' if draw < one else 'TWO' if draw < one + two else None
 
 
 def receipt() -> tuple[str, bytes]:
@@ -156,7 +176,7 @@ def main() -> int:
     (folder / 'bien-nhan-KN-05.png').write_bytes(picture)
     history = [(use, c) for use, count, world in zip(('learn', 'shadow'), (200, 100), CHANGED) for c in make('demo', 7, count, use, world)]
     write('mei-history.json', [dict(complaint=c['complaint'], rows=c['rows'], verified=c['truth']['verdict'],
-                                    use=use) for use, c in history])
+                                    use=use, says=said(7, c)) for use, c in history])
     return 0
 
 

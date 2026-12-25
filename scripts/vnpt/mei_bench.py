@@ -34,7 +34,9 @@ def solve(case: dict, memory: mei.Memory, only=None) -> dict:
     ways = dict(doc_tat_ca=dict(memory=blank, read_all=True), co_dinh=dict(memory=blank, order=mei.FIXED),
                 tan_suat=dict(memory=blank, order=ranked['tan_suat']), tan_suat_theo_cong=dict(memory=blank, order=ranked['tan_suat_theo_cong']),
                 mei_chua_hoc=dict(memory=blank), mei_da_hoc=dict(memory=memory),
-                mei_da_hoc_hai_nguon=dict(memory=memory, cross_check=True))
+                mei_da_hoc_hai_nguon=dict(memory=memory, cross_check=True),
+                mei_B=dict(memory=memory, known=mei.unready(index, complaint), second_from=mei.SECOND_FROM),
+                mei_C=dict(memory=memory, known=mei.unready(index, complaint), second_from=mei.SECOND_FROM, doubt_from=mei.DOUBT_FROM))
     out = {}
     for name, options in ways.items():
         if only and name not in only:
@@ -104,7 +106,7 @@ def measure(seeds, count: int = 400, workers: int = 4, sizes=SIZES) -> dict:
                 worlds={w: summary(groups['main', w, 500]) for w in WORLDS},
                 curve={str(n): summary(groups['curve', 'theo_cong', n]) for n in sizes},
                 after_new_cases=summary(groups['relearn', 'doi_nguon', 500]),
-                limits=['Hồ sơ, độ tin cậy của nguồn và chi phí đều do nhóm giả định. Không suy ra mức tiết kiệm ngoài thực tế.'])
+                limits=['mei_B và mei_C: mọi nguồn hỏng đều lộ ở mốc đồng bộ và việc kiểm là miễn phí, nên đây là trường hợp thuận lợi.', 'Hồ sơ, độ tin cậy của nguồn và chi phí đều do nhóm giả định. Không suy ra mức tiết kiệm ngoài thực tế.'])
 
 
 def main() -> int:

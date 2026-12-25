@@ -49,7 +49,7 @@ def groups(cases: Iterable[Mapping]) -> list[dict]:
             g['cases'].append(case['case_id'])
             if source in wanted:
                 g['open'].append(case['case_id'])
-            g['saved'] += sum(s['cost'] for s in run.get('skipped', ()) if s['source'] == source)
+            g['saved'] += sum(s['cost'] for s in run.get('skipped', ()) if s['source'] == source and s['from_cases'])
     out = [dict(partner_id=p, period=month, source=s, title=mei.SOURCES[s].title, provider=mei.SOURCES[s].provider, cases=sorted(g['cases']),
                 open=sorted(g['open']), saved=g['saved']) for (p, month, s), g in found.items() if len(g['cases']) >= MIN_BAD]
     return sorted(out, key=lambda g: (-len(g['open']), -len(g['cases']), g['partner_id'], g['source']))

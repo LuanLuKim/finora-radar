@@ -17,6 +17,8 @@ kết quả cho thấy cách làm đúng logic và chạy được, **không ph�
 | MEI chưa học | 6,95 / 41 | 7,64 / 42 | 7,55 / 30 |
 | **MEI đã học** | **6,76 / 33** | 7,64 / 42 | 7,60 / 25 |
 | MEI đã học, bắt buộc hai nguồn | 7,93 / 11 | 8,57 / 8 | 8,51 / 13 |
+| B: kiểm trạng thái trước, hai nguồn từ 1 triệu | 6,34 / 20 | 6,88 / 27 | 6,71 / 16 |
+| **C: B, cộng nguy cơ học từ ca đã xác minh (đang dùng)** | **6,34 / 17** | **6,92 / 17** | **6,73 / 14** |
 
 - Rẻ hơn đọc hết khoảng một nửa, chủ yếu nhờ dừng đúng lúc. So với thứ tự cố định chỉ rẻ hơn khoảng 3%, và chỉ khi các đối tác khác nhau.
 - Nguồn đổi sau khi học: MEI kém cố định một chút, sau 250 ca mới thì còn 7,31.
@@ -24,6 +26,38 @@ kết quả cho thấy cách làm đúng logic và chạy được, **không ph�
 - Ca sai chủ yếu do bảng phân bổ sai mà vẫn đúng kỳ. Chế độ hai nguồn giảm từ 33 xuống 11 ca, tốn thêm 17%.
 - Mục tiêu nội bộ giảm 40% so với cách cố định **chưa đạt**.
 - Bài học trên web được thử trên 100 ca để riêng. Ca lịch sử của đối tác P03 được dựng sao cho nguồn đổi sau lúc học, để minh họa khi nào bài học có ích.
+
+### Hướng C, đang dùng trong sản phẩm
+
+- So với MEI trước đó: ca sai 100 xuống 48 (cộng ba tình huống), chi phí mỗi ca đúng giảm 6–11%, lượt đọc giảm 7–14%, thêm 61 ca giữ mở.
+- B và C ở bảng trên giả định mọi nguồn hỏng đều lộ ở mốc đồng bộ và việc kiểm là miễn phí. Khi 30% không lộ, chi phí của B chỉ giảm 1–7%.
+- Phần gom khiếu nại ở dưới đo trước khi có bước kiểm trạng thái. Giờ mỗi ca tự biết nguồn hỏng, nên lợi ích còn lại chủ yếu là soạn một yêu cầu chung.
+
+**Ai cũng có thể sai.** 12.000 ca, bảng phân bổ sai 3%, sổ hóa đơn sai 1%, 2% ca bị sổ giao dịch thiếu dòng. Khi 30% khách nói ngược và 30% biên nhận sai: chỉ đọc nguồn sai 209 ca, Finora so và hỏi lại sai 163, tin luôn lời khách sai 1.073. Đổi lại Finora giữ mở 1.060 ca thay vì 783. Mọi ca sai đều mang nhãn kết luận tạm, không ca nào sai mà im lặng.
+
+**Gemma 4 26B tách ý trong lời khách**
+
+| Bộ câu | Khách nói mấy khoản | Đúng cả bốn ý |
+|---|---:|---:|
+| 60 câu do GPT 6.2 Sol viết kèm đáp án | 59/60 (từ khóa 34/60) | 59/60 |
+| 32 câu khó do nhóm viết | 27/32 | 26/32 |
+
+Câu do mô hình viết thường nói rõ ý hơn người thật, nên số 27/32 đáng tin hơn cho ca khó.
+
+### Gom ca dùng chung sổ, treo ca chờ sổ về
+
+19.200 ca, cấu hình C, 30% nguồn hỏng không lộ khi kiểm trước. Đo thăm dò, không có tiêu chí chốt trước.
+
+| Cách | Chi phí mỗi ca đúng | Chuyển người | Ca sai |
+|---|---:|---:|---:|
+| C | 6,88 | 8,0% | 89 |
+| C, gom 5 ca | 5,20 | 8,0% | 89 |
+| C, gom 20 ca | 3,12 | 8,0% | 89 |
+| C, treo ca | 5,84 | 2,2% | 97 |
+| C, gom 20 ca và treo | 2,06 | 2,2% | 97 |
+
+- Giả định thuận lợi: ca trong nhóm cùng tháng, sổ đã mở dùng lại miễn phí, 60% sổ thiếu sẽ về, thời gian chờ không tính phí.
+- Trong phí của C, đọc sổ chiếm 78%, chuyển người 19%, kết luận sai 3%. Kiểm chéo hai nguồn chỉ chiếm 5%.
 
 ### Gom khiếu nại cùng nguyên nhân
 
@@ -84,6 +118,22 @@ python -B -m scripts.vnpt.evaluate --split holdout        # H1–H4
 python -B -m scripts.vnpt.evidence_bench --seeds 10       # H5–H7, khoảng 10 giây
 python -B -m scripts.vnpt.real_orders --help              # đơn thật
 ```
+
+## Cả dây chuyền sau đối soát, 1.000 ca (25/12/2026)
+
+Đối soát, luật, agent điều tra và agent phương án chạy với Gemma. **Dữ liệu tự sinh, tỷ lệ loại ca do nhóm chọn, không phải kết quả thực tế.** Bộ sinh ca cần gói dữ liệu mẫu cũ nên không có trong repo này.
+
+| Kết quả | Số ca |
+|---|---:|
+| Tự đóng đúng | 620 |
+| Báo đúng việc, đúng tiền | 134 |
+| Agent đề xuất đúng, chờ kế toán duyệt | 81 |
+| Agent ghép trúng nhưng căn cứ yếu | 29 |
+| Để mở | 127 |
+| Kết luận sai, đều do luật khi sổ thiếu dòng mà không khai | 9 |
+| Bỏ sót | 0 |
+
+Còn yếu: tiền tip chưa gỡ được ca nào (0/24), bộ chặn câu ra lệnh cho AI bắt nhầm 6 lời nhắn trả gộp, và bài học chưa giúp tăng số ca gỡ được.
 
 ## Nghiên cứu liên quan
 

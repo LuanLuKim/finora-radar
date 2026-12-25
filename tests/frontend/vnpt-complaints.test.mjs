@@ -189,7 +189,60 @@ test('a source skipped because of other cases can be read again', async () => {
   const { view, node, calls } = await open({ run: answer({}, { skipped: [{ source: 'LEDGER', title: 'Sổ giao dịch', cost: 2, from_cases: ['KN-10', 'KN-11'] }], rewritten: [] }) });
   await view.act('mei:open:KN-01');
   await view.act('mei:run:KN-01');
-  assert.match(node.innerHTML, /Không đọc lại Sổ giao dịch: KN-10, KN-11/);
+  assert.match(node.innerHTML, /Không đọc Sổ giao dịch: .*KN-10, KN-11 cũng vừa gặp/);
   await view.act('mei:reread:KN-01');
   assert.equal(calls.filter(c => c.path.endsWith('/run')).at(-1).options.payload.reread, true);
+});
+
+test('an older case says why it is alike, what helped and that it proves nothing', async () => {
+  const similar = { cases: [{ case_id: 'KN-02', verdict: 'DOUBLE_CHARGE', verified: null, overturned: true, helped_by: ['ALLOCATION'],
+    relations: [{ kind: 'SOURCE', source: 'ALLOCATION', status: 'STALE' }, { kind: 'PARTNER', partner_id: '<P01>' }] }], precedent: { cases: 7, verdicts: { DOUBLE_CHARGE: 5, REVERSED: 2 } } };
+  const { view, node } = await open({ reply: path => path.endsWith('/cases/KN-01') ? { case_id: 'KN-01', complaint, runs: [answer()], feedback: [], similar } : undefined });
+  await view.act('mei:open:KN-01');
+  assert.match(node.innerHTML, /không phải bằng chứng.*KN-02.*Từng kết luận sai.*Bảng phân bổ: khác kỳ.*&lt;P01&gt;.*có thêm: Bảng phân bổ.*7 ca.*thu trùng 5 ca/s);
+});
+
+test('a provisional answer and the reason for a second source are plain to see', async () => {
+  const { view, node } = await open({ run: answer({ provisional: 'links' }, { second: { reason: 'DOUBT', after: 'ALLOCATION', doubt: 0.09, slips: [2, 22], says: 'ONE' } }) });
+  await view.act('mei:open:KN-01'); await view.act('mei:run:KN-01');
+  assert.match(node.innerHTML, /Kết luận tạm/);
+  assert.ok(!node.innerHTML.includes('Đã đủ bằng chứng'));
+  assert.match(node.innerHTML, /Bảng phân bổ: khả năng nguồn này sai khoảng 9%.*Lời khách không khớp.*từng sai 2\/22 ca/s);
+});
+
+test('the words of a customer are escaped and wait for a person', async () => {
+  const says = { ONE: 'Một khoản', TWO: 'Hai khoản' }, statements = [{ statement_id: 'LK-1', text: 'Tôi mua <b>một</b> đơn', says: 'ONE', quote: 'mua <b>một</b> đơn', reason: null, confirmed: null }];
+  const { view, node, calls } = await open({ reply: (path, options) => path.endsWith('/mei') ? list({ says }) : path.endsWith('/confirm') ? { version: 1 } :
+    path.endsWith('/cases/KN-01') ? { case_id: 'KN-01', complaint, runs: [], feedback: [], statements } : undefined });
+  await view.act('mei:open:KN-01');
+  assert.match(node.innerHTML, /AI đọc: <strong>Một khoản/);
+  assert.ok(!node.innerHTML.includes('<b>một</b>'));
+  await view.submit({ dataset: { vaForm: 'mei-words-ok:LK-1' }, values: { says: '' } });
+  const sent = calls.find(c => c.path.endsWith('/statements/LK-1/confirm'));
+  assert.equal(sent.options.payload.says, null);
+});
+
+test('new cases run together and the saving from shared tables is shown', async () => {
+  const done = { cases: [{ case_id: 'KN-01', verdict: 'DOUBLE_CHARGE' }, { case_id: 'KN-02', verdict: null }], cost: 9, saved: 4, version: 1 };
+  const { view, node, calls } = await open({ reply: path => path.endsWith('/mei/batch') ? done : null });
+  assert.match(node.innerHTML, /Điều tra 2 ca mới/);
+  await view.act('mei:batch:new');
+  assert.equal(JSON.stringify(calls.find(c => c.path.endsWith('/mei/batch')).options.payload.cases), '["KN-01","KN-02"]');
+  assert.match(node.innerHTML, /Đã chạy 2 ca, 1 ca có kết luận\. Phí đọc 9 đơn vị, bớt 4 nhờ dùng chung sổ/);
+});
+
+test('a waiting case says what it waits for and runs by itself after the file arrives', async () => {
+  const row = extra => ({ ...list().cases[0], runs: 1, stop_reason: 'NO_SOURCE_LEFT', next_step: 'WAIT', waits_for: ['ALLOCATION'], recheck: [], ...extra });
+  let sent = false;
+  const { view, node, calls } = await open({ reply: (path, options) => {
+    if (path.endsWith('/sources')) { sent = true; return { version: 1 }; }
+    if (path.endsWith('/mei/batch')) return { cases: [{ case_id: 'KN-01', verdict: 'DOUBLE_CHARGE' }], cost: 2, saved: 0, version: 2 };
+    return path.endsWith('/mei') ? list({ cases: [row(sent ? { recheck: ['ALLOCATION'] } : {})] }) : null;
+  } });
+  assert.match(node.innerHTML, /Tự chạy lại khi có: Bảng phân bổ/);
+  await view.act('mei:open:KN-01');
+  const file = { name: 'a.csv', size: 3, arrayBuffer: async () => new Uint8Array([97, 98, 99]).buffer };
+  await view.submit({ dataset: { vaForm: 'mei-source' }, values: { source: 'ALLOCATION', file, period: '11/2026', synced_to: '' } });
+  assert.equal(calls.filter(c => c.path.endsWith('/mei/batch')).length, 1);
+  assert.match(node.innerHTML, /Đã chạy 1 ca, 1 ca có kết luận/);
 });

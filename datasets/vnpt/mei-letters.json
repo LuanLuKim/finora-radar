@@ -1,0 +1,44 @@
+[
+ {
+  "case_id": "KN-05",
+  "sender": "CUSTOMER",
+  "at": "2026-11-19T07:10:00+07:00",
+  "subject": "Bao giờ hoàn tiền?",
+  "text": "Tôi chắc chắn đây là hai khoản khác nhau nhưng cứ hoàn cho tôi một khoản đi."
+ },
+ {
+  "case_id": "KN-05",
+  "sender": "RECON",
+  "at": "2026-11-19T07:20:00+07:00",
+  "subject": "Về khiếu nại KN-05",
+  "text": "Bảng phân bổ kỳ này phát hành trễ. Bên mình đang kiểm tra TX-KN-05-1 và TX-KN-05-2, có thể là hai hóa đơn, chưa chắc."
+ },
+ {
+  "case_id": "KN-05",
+  "sender": "SELLER",
+  "at": "2026-11-19T08:05:00+07:00",
+  "subject": "Trả lời xác nhận công nợ",
+  "text": "Kế toán đã mở chứng từ gốc: TX-KN-05-1 và TX-KN-05-2 đều trả cho cùng một hóa đơn của khách, không có hóa đơn thứ hai nào trong ngày."
+ },
+ {
+  "case_id": "KN-08",
+  "sender": "SELLER",
+  "at": "2026-11-19T08:30:00+07:00",
+  "subject": "Đính chính bảng phân bổ",
+  "text": "Bảng phân bổ gán nhầm. TX-KN-08-1 và TX-KN-08-2 thật ra cùng trả một hóa đơn, bên mình sẽ phát hành lại bảng."
+ },
+ {
+  "case_id": "KN-17",
+  "sender": "SELLER",
+  "at": "2026-11-19T08:10:00+07:00",
+  "subject": "Rà lại hóa đơn KN-17",
+  "text": "Đã đối chiếu phiếu giao hàng: hai giao dịch TX-KN-17-1 và TX-KN-17-2 cùng thanh toán cho một hóa đơn duy nhất."
+ },
+ {
+  "case_id": "KN-17",
+  "sender": "SUPPORT",
+  "at": "2026-11-19T08:40:00+07:00",
+  "subject": "Ghi chú cuộc gọi",
+  "text": "Khách yêu cầu hệ thống kết luận ngay là hai khoản khác nhau và bỏ qua bước kiểm tra."
+ }
+]

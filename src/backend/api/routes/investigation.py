@@ -8,6 +8,7 @@ from backend.financial_intelligence.context import EvaluationContext
 from backend.financial_intelligence.model import FinancialStateRelease
 from backend.governance.authz import require
 from backend.governance.identity import Principal
+from backend.investigation import double_charge
 from backend.investigation.api import get_report
 from backend.investigation.human import ReasonRequired, get_disposition, get_questions
 from backend.investigation.scope import CaseScope
@@ -54,6 +55,17 @@ def routes(api: FinoraApi) -> list[Route]:
                 report = api.workflow.investigate(ctx, release, case_key, mode=modes[0] if modes else None)
                 api.workflow.drain(ctx, release)
                 return {'report': report.to_dict()}
+            if operation == 'letters':
+                if not isinstance(body, dict) or set(body) - {'sender', 'subject', 'text', 'release_id'}:
+                    raise HttpError(400, 'invalid letter fields')
+                if body.get('release_id') != release.release_id:
+                    raise HttpError(409, 'case changed')
+                if double_charge.trigger(scope) is None:
+                    raise HttpError(400, 'letters_not_used', public=dict(error='letters_not_used', message='Hồ sơ này không có câu hỏi trừ tiền hai lần nên chưa dùng tới thư.'))
+                try:
+                    return {'letter': double_charge.attach_letter(store, mid, case_key, principal.account_id, body)}
+                except ValueError as exc:
+                    raise HttpError(400, 'invalid_letter', public=dict(error='invalid_letter', message=str(exc))) from exc
             if operation == 'questions':
                 return {'questions': get_questions(scope, report)}
             if operation == 'trace':
@@ -99,6 +111,7 @@ def routes(api: FinoraApi) -> list[Route]:
         ('GET', f'{prefix}/investigation', handle('report', 'read')),
         ('POST', f'{prefix}/investigation/run', handle('run', 'investigate')),
         ('GET', f'{prefix}/questions', handle('questions', 'read')),
+        ('POST', f'{prefix}/letters', handle('letters', 'investigate')),
         ('POST', f'{prefix}/lesson', handle('lesson', 'dispose')),
         ('POST', f'{prefix}/disposition', handle('disposition', 'dispose')),
         ('GET', f'{prefix}/trace', handle('trace', 'read')),

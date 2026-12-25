@@ -10,6 +10,7 @@ from hashlib import sha256
 
 from backend.api.pipeline import run_pipeline
 from backend.governance.authz import require
+from backend.investigation import complaint_words
 from backend.orchestrator import assurance, mei, mei_cases, mei_rules
 from backend.policy_catalog.reference_rule import KIND, exact_candidate, validate, validate_candidate
 from backend.policy_intake.notice_draft import REQUIRED, parse_notice
@@ -148,6 +149,9 @@ def routes(api) -> list[Route]:
     def complaint_run(state, case_id, *, query, body, principal):
         return mei.investigate(store, state, principal, case_id, body)
 
+    def complaint_batch(state, *, query, body, principal):
+        return mei.batch(store, state, principal, body)
+
     def complaint_note(state, case_id, *, query, body, principal):
         return mei.feedback(store, state, principal, case_id, body)
 
@@ -165,6 +169,9 @@ def routes(api) -> list[Route]:
 
     def complaint_source(state, case_id, *, query, body, principal):
         return mei_cases.attach_source(store, state, principal, case_id, body)
+
+    def complaint_letter(state, case_id, *, query, body, principal):
+        return mei_cases.attach_letter(store, state, principal, case_id, body)
 
     def complaint_receipt(state, case_id, *, query, body, principal):
         mei_cases.case_of(store, state['ctx'].merchant_id, case_id)
@@ -198,6 +205,13 @@ def routes(api) -> list[Route]:
     def complaint_receipt_ok(state, case_id, receipt_id, *, query, body, principal):
         return mei_cases.confirm_receipt(store, state, principal, case_id, receipt_id, body)
 
+    def complaint_words_new(state, case_id, *, query, body, principal):
+        mei_cases.case_of(store, state['ctx'].merchant_id, case_id)
+        return mei_cases.attach_words(store, state, principal, case_id, body, complaint_words.read(mei_cases.words(body)))
+
+    def complaint_words_ok(state, case_id, statement_id, *, query, body, principal):
+        return mei_cases.confirm_words(store, state, principal, case_id, statement_id, body)
+
     def complaint_handoff(state, case_id, *, query, body, principal):
         return mei.handoff(store, state, principal, case_id, body)
 
@@ -220,12 +234,15 @@ def routes(api) -> list[Route]:
             ('GET', base + '/mei', secured(complaints)), ('GET', base + '/mei/cases/([^/]+)', secured(complaint)),
             ('GET', base + '/mei/cases/([^/]+)/policy', secured(said(complaint_policy))),
             ('GET', base + '/mei/cases/([^/]+)/model', secured(complaint_model, slow=True)),
-            ('POST', base + '/mei/cases/([^/]+)/run', secured(complaint_run, 'propose')),
+            ('POST', base + '/mei/cases/([^/]+)/run', secured(complaint_run, 'propose', True)),
             ('POST', base + '/mei/cases/([^/]+)/feedback', secured(complaint_note, 'propose')),
-            ('POST', base + '/mei/cases', secured(said(complaint_new), 'propose')),
+            ('POST', base + '/mei/cases', secured(said(complaint_new), 'propose')), ('POST', base + '/mei/batch', secured(said(complaint_batch), 'propose')),
             ('POST', base + '/mei/cases/([^/]+)/sources', secured(said(complaint_source), 'propose')),
+            ('POST', base + '/mei/cases/([^/]+)/letters', secured(said(complaint_letter), 'propose')),
             ('POST', base + '/mei/cases/([^/]+)/receipts', secured(said(complaint_receipt), 'propose', True)),
             ('POST', base + '/mei/cases/([^/]+)/receipts/([^/]+)/confirm', secured(said(complaint_receipt_ok), 'propose')),
+            ('POST', base + '/mei/cases/([^/]+)/statements', secured(said(complaint_words_new), 'propose', True)),
+            ('POST', base + '/mei/cases/([^/]+)/statements/([^/]+)/confirm', secured(said(complaint_words_ok), 'propose')),
             ('POST', base + '/mei/cases/([^/]+)/handoff', secured(said(complaint_handoff), 'propose')),
             ('POST', base + '/mei/cases/([^/]+)/verify', secured(said(complaint_verify), 'propose')),
             ('GET', base + '/mei/cases/([^/]+)/dossier', secured(complaint_dossier)),

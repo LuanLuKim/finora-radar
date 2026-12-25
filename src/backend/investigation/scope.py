@@ -22,6 +22,7 @@ class CaseScope(ReleasedCase):
         self.review_binding = {}
         self.policy_paths = {}
         self.hypothesis_tests = []
+        self.double_charge = None            # set by run_investigation, see double_charge.py
         self.cod_checks = {f.scope_id:scan_cod(ctx, release, f) for f in self.findings if f.code == 'COD_NOT_REMITTED'}
         merchant_records = {r.ref.short(): r for coll in RECORD_FIELDS
                             for r in ctx.snapshot.records(coll) if r.merchant_id == ctx.merchant_id} if self.cod_checks else {}

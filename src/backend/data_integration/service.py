@@ -4,7 +4,7 @@ plus incremental batches with declared ingestion modes.
 from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 
 from .coverage import compute_coverage
@@ -26,11 +26,24 @@ class PackageResult:
     issues: list[IntakeIssue] = field(default_factory=list)
 
 
+def declared_until(profile: SourceProfile, manifest: dict | None) -> SourceProfile:
+    """The export says how far it reaches (manifest ``as_of``). The profile's own dates are only the default."""
+    stated = (manifest or {}).get('as_of')
+    try:
+        end = date.fromisoformat(stated[:10]) if isinstance(stated, str) else None
+    except ValueError:
+        end = None
+    if end is None or end < profile.declared_window.start:
+        return profile
+    return replace(profile, declared_window=Window(profile.declared_window.start, end), source_cutoff=end)
+
+
 def ingest_package(root: Path | str, receipt_id: str, received_at: datetime, profile: SourceProfile = BTC_PROFILE,
                    only: set[str] | None = None, export_windows: dict[str, Window] | None = None,
                    merchants: set[str] | None = None) -> PackageResult:
     """Read, verify, normalise and split a multi-merchant package into per-merchant snapshots."""
     intake = load_package(root, profile, receipt_id, received_at, only=only)
+    profile = declared_until(profile, intake.manifest)
     batch = normalize_package(intake.tables, profile)
     issues = list(intake.issues) + list(batch.issues)
     merchants_recs = batch.records.get("merchants", [])
