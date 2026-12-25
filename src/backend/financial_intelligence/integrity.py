@@ -27,7 +27,8 @@ def check_integrity(snapshot: NormalizedDataSnapshot, ix: MatchIndex, diag: Diag
 
     # conservation per layer: every bank line and every settlement line allocated exactly once, amounts preserved
     alloc_src = Counter(str(a.source) for a in ix.allocations if a.layer.startswith("bank->"))
-    if set(alloc_src) != {f"bank_statement:{k}" for k in snap_bank} or any(n != 1 for n in alloc_src.values()):
+    if set(alloc_src) != {f"bank_statement:{k}" for k in snap_bank} or any(
+            n != 1 and src.partition(":")[2] not in ix.bank_split for src, n in alloc_src.items()):
         v.append("bank allocation is not a partition of the statement")
     if sum(a.amount_vnd for a in ix.allocations if a.layer.startswith("bank->")) != \
             sum(b.get("amount_vnd") for b in ix.bank_lines.values()):
@@ -38,7 +39,17 @@ def check_integrity(snapshot: NormalizedDataSnapshot, ix: MatchIndex, diag: Diag
         v.append("settlement line allocation not conserved")
     # Global totals alone allow equal and opposite errors on two different sources.
     expected = Counter((row.collection, row.key, row.get("amount_vnd")) for row in (*ix.bank_lines.values(), *lines))
-    actual = Counter((a.source.collection, a.source.key, a.amount_vnd) for a in ix.allocations)
+    shared = defaultdict(list)
+    for a in ix.allocations:
+        if a.source.collection == "bank_statement" and a.source.key in ix.bank_split:
+            shared[a.source.key].append(a)
+    for key, parts in shared.items():
+        # A shared credit has one row per order it pays, all of them real money, and at most one unapplied rest.
+        if any(a.amount_vnd <= 0 for a in parts) or len({str(a.target) for a in parts}) != len(parts):
+            v.append(f"bank_statement:{key} is split in an invalid way")
+    actual = Counter((a.source.collection, a.source.key, a.amount_vnd) for a in ix.allocations
+                     if not (a.source.collection == "bank_statement" and a.source.key in shared))
+    actual.update(("bank_statement", key, sum(a.amount_vnd for a in parts)) for key, parts in shared.items())
     if actual != expected:
         v.append("allocation ledger differs from signed source records")
 

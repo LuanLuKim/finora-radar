@@ -15,6 +15,7 @@ from .briefing import briefing
 from .commands import without_commands
 from .case_file import TEXT_FIELD, legend
 from .double_charge import brief
+from .grounds import without_coincidences
 from .fallback import fallback_report
 from .recheck import hypotheses, signs, singled_out
 from .simulation import compact
@@ -111,6 +112,8 @@ def investigate(tools: InvestigationTools, prompt: Prompt, report_id: str, key: 
     report = checked_report(base, result.payload, tools, result.model)
     if getattr(llm, 'checks_commands', False) and report.trace.get('proposed_links'):
         report = without_commands(report, tools, llm)
+        if report.trace.get('proposed_links'):
+            report = without_coincidences(report, tools, llm)
     refused = report.trace.get('rejected_links', ())
     if report.source == 'ai' and refused and not report.trace.get('proposed_links') and not retry:
         # Its match failed a check code can run. Say which one and let it look for another explanation, once.

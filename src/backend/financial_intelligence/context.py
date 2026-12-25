@@ -22,6 +22,9 @@ ENGINE_VERSION = "c02-core-0.5.0"
 class EngineConfig:
     gateway_ref_precedence: bool = True          # [DATA] reconciliation-rules: gateway order ref wins
     transfer_window_days: int = 5                # calendar days after initiation for a direct credit
+    named_transfers: bool = True                 # match credits whose text writes out the order codes
+    surplus_note_vnd: int = 50_000               # a surplus within both limits waits on its own and asks nobody
+    surplus_note_percent: int = 10
     # [DATA] vocabulary of the sandbox source profile (configuration, not rules about specific records)
     oms_collected_statuses: tuple[str, ...] = ("paid", "cod_collected")   # OMS claims the money was collected
     fulfilled_statuses: tuple[str, ...] = ("delivered",)
@@ -40,6 +43,9 @@ class EngineConfig:
     def as_dict(self) -> dict:
         return {"gateway_ref_precedence": self.gateway_ref_precedence,
                 "transfer_window_days": self.transfer_window_days,
+                "named_transfers": self.named_transfers,
+                "surplus_note_vnd": self.surplus_note_vnd,
+                "surplus_note_percent": self.surplus_note_percent,
                 "oms_collected_statuses": list(self.oms_collected_statuses),
                 "fulfilled_statuses": list(self.fulfilled_statuses),
                 "cancelled_statuses": list(self.cancelled_statuses),

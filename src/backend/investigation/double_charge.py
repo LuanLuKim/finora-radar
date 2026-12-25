@@ -113,7 +113,7 @@ def _sources(scope, order: str, pays: list, amount: int):
     ready['LEDGER'] = can['capture_absence'].available or len(done) > 1
 
     # The partner's payout, or the credit of a direct transfer, is a second party that saw the charge.
-    credits, paid = {pid: line for line, pid in ix.bank_payment.items()}, {}
+    credits, paid = ix.paid_by(), {}
     for p in done:
         line = next((x for x in ix.lines_by_payment.get(p.key, ()) if x.get('line_type') == 'sale'), None)
         if line or p.key in credits:

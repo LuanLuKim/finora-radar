@@ -56,6 +56,7 @@ FINDING_VI = {
     "DX-TRF-02": "Một khoản tiền vào tài khoản khớp số tiền và ngày của nhiều đơn. Chưa đủ căn cứ chọn đơn nào.",
     "DX-TRF-03": "Hàng đã giao, đơn còn chờ chuyển khoản. Có tiền khách chuyển vào quanh ngày đó nhưng chưa rõ trả cho đơn nào.",
     "DX-TRF-01": "Ngân hàng đã nhận một khoản chuyển khoản khớp với đơn này, chỉ cần gắn tiền vào đơn.",
+    "DX-TRF-04": "Khách chuyển nhiều hơn giá trị đơn. Đơn này đã đủ tiền, phần dư đang để riêng chờ xử lý.",
     "DX-FPS-01": "Cửa hàng ghi là đã thu tiền, nhưng không có giao dịch thành công và ngân hàng cũng không nhận được tiền.",
     "DX-NOCAP-01": "Đơn này chưa được thanh toán.",
     "DX-DUP-01": "Khách bị trừ tiền hai lần cho cùng một đơn.",

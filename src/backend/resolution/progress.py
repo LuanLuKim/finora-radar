@@ -55,7 +55,8 @@ def progress_groups(ctx, release, case, plan):
         else:
             continue
         bank = records.get(str(item.source))
-        if (bank and bank.get('amount_vnd') == item.amount_vnd and type(bank.get('booking_date')) is date
+        shared = item.layer == 'bank->order'                  # one transfer may pay several orders
+        if (bank and (bank.get('amount_vnd') == item.amount_vnd or shared and bank.get('amount_vnd') > item.amount_vnd) and type(bank.get('booking_date')) is date
                 and bank.get('booking_date') <= ctx.as_of_date):
             group['credits'].append(dict(ref=str(item.source), amount_vnd=item.amount_vnd,
                                          booking_date=bank.get('booking_date').isoformat()))

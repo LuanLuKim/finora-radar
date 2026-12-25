@@ -20,6 +20,7 @@ from backend.policy_engine import service as policy_engine
 from backend.policy_engine.projections import investigation_view, investigation_playbook as _playbook
 from . import double_charge
 from .agent import EVIDENCE_PROFILE, investigate
+from .grounds import GROUNDS_VERSION
 from .scope import CaseScope
 from .settle import SETTLE_VERSION, settling
 from .recheck import RECHECK_VERSION
@@ -114,7 +115,7 @@ def run_investigation(store: ZoneStore, ctx: EvaluationContext, release: Financi
     case_version = digest([mid, case_key, release.release_id, sorted((item.finding_key, item.version)
                            for item in scope.findings), to_plain(as_of)])
     policy_version = digest([ctx.policy.policy_id, [_playbook(code) for code in scope.codes],
-                             guard_version(), 'counterevidence-v4', 'briefing-v4', use_wording, 'amount-roles-v2', TRIAL_VERSION, WAYS_VERSION, SETTLE_VERSION, TIMING_VERSION, RECHECK_VERSION, MAX_TOOL_CALLS,
+                             guard_version(), 'counterevidence-v4', 'briefing-v4', use_wording, 'amount-roles-v2', TRIAL_VERSION, WAYS_VERSION, SETTLE_VERSION, GROUNDS_VERSION, TIMING_VERSION, RECHECK_VERSION, MAX_TOOL_CALLS,
                              scope.review_binding])
     if scope.hypothesis_tests:
         policy_version = digest([policy_version, scope.hypothesis_tests])

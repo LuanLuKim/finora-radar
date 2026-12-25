@@ -21,6 +21,9 @@ REFUTED = {
     'amounts_differ': 'the sums of the group are not equal',
     'no_quoted_source': 'no quoted wording and no bill time singles this order out; a match needs a `mentions` claim that quotes the '
                         'source_text of the credit, the order or its ticket',
+    # An allocation has to say which money paid which order, whatever the wording is.
+    'mixed_group': 'several credits are tied to several orders at once, so nothing says which money pays which order; link each credit '
+                   'only to the orders it pays',
     'case_not_covered': 'the match does not pay an order of this case',
     'does_not_reconcile': 'reconciling the shop again with this match leaves an order open or another one worse',
 }
@@ -51,6 +54,12 @@ def _payment_of(scope, target: str) -> str | None:
     return rows[0] if len(rows) == 1 else None
 
 
+def _sender_bought_all(credits, sales) -> bool:
+    """One named person sent every credit and is the buyer of every order."""
+    names = {norm_name(row.get('counterparty')) for row in credits}
+    return len(names) == 1 and names != {''} and names == {norm_name(row.get('payer_name')) for row in sales}
+
+
 def _checks(scope, sources: list[str], payments: list[str]) -> dict:
     """What code compared besides the wording, so an accountant sees more than a quote. Facts only, no verdict."""
     # A key called "payer" would hold a person and be redacted on the way out.
@@ -70,7 +79,7 @@ def _checks(scope, sources: list[str], payments: list[str]) -> dict:
                      and any(scope.can_pay(credit, row) for credit in credits)})
     return dict(placed=[at.isoformat() for at in placed], booked=[day.isoformat() for day in booked],
                 days=(booked[-1] - placed[0].date()).days if placed else None, name_check=name_check,
-                rivals=rivals)
+                rivals=rivals, sender_bought_all=_sender_bought_all(credits, sales))
 
 
 def _clues(scope, orders: set[str], support: list[dict]) -> list[str]:
@@ -131,7 +140,7 @@ def checked_links(proposed: list[dict], scope, quotes: dict[str, list[str]]) -> 
             ref for ref, row in scope.records.items() if row.collection == 'ops_tickets'
             and f"sales_orders:{row.get('order_id')}" in orders)}) for quote in quotes.get(ref, ())]
         timed = len(group) == 1 and (clock.get(group[0][0]) or {}).get('settled') == group[0][1]
-        reason = ('amounts_differ' if paid != due else 'no_quoted_source' if not support and not timed else
+        reason = ('mixed_group' if min(len(sources), len(payments)) > 1 else 'amounts_differ' if paid != due else 'no_quoted_source' if not support and not timed else
                   'case_not_covered' if not own & {ref.split(':', 1)[1] for ref in orders} else None)
         trial = None if reason else reconcile_all(scope, group)
         if trial and trial['status'] == 'fails':

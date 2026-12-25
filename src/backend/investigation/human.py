@@ -27,6 +27,7 @@ _TASK_QUESTIONS = {
     'ambiguous_match': 'Chứng từ gốc ghi mã giao dịch nào cho khoản này?',
     'coverage_gap': 'Có thể bổ sung chứng từ cho kỳ đối soát đang thiếu không?',
     'rail_unverified': 'Biên nhận giao dịch ghi phương thức thanh toán nào?',
+    'transfer_surplus': 'Khách có nói phần tiền dư là trả cho đơn khác, tiền tip hay chuyển nhầm không?',
     'unexplained_residual': 'Bảng kê đối tác có khoản điều chỉnh nào chưa được giải thích không?',
 }
 

@@ -69,7 +69,7 @@ class CaseScope(ReleasedCase):
     def is_open_transfer(self, key: str) -> bool:
         payment = self._index.payments.get(key)
         return (payment is not None and transfer_block(self._index, payment) is None
-                and key not in self._index.bank_payment.values())
+                and key not in self._index.paid_by())
 
     def _is_open_payout(self, payment) -> bool:
         """A carrier or platform collected the money, and no statement of theirs lists this sale yet."""

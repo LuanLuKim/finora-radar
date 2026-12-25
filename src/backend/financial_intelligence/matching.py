@@ -13,13 +13,14 @@ from __future__ import annotations
 
 import unicodedata
 from collections import defaultdict
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
 
 from backend.data_integration.models import NormalizedDataSnapshot, Record
 
 from .context import EngineConfig
 from .model import Allocation, BankLineClass, Link, Ref
+from .named_transfers import match_named, named_orders
 
 CAPTURE_OK = frozenset({"success", "collected_by_carrier"})
 
@@ -73,6 +74,8 @@ class MatchIndex:
     bank_class: dict[str, BankLineClass] = field(default_factory=dict)
     bank_order: dict[str, str] = field(default_factory=dict)                 # statement_line_id -> order (transfer / provider debit)
     bank_payment: dict[str, str] = field(default_factory=dict)               # statement_line_id -> payment (transfer)
+    bank_split: dict[str, dict[str, int]] = field(default_factory=dict)      # statement_line_id -> payment -> its part of a shared credit
+    surplus: dict[str, int] = field(default_factory=dict)                    # statement_line_id -> money above its order, left unapplied
     debits_by_order: dict[str, list[Record]] = field(default_factory=lambda: defaultdict(list))
     transfers_by_order: dict[str, list[Record]] = field(default_factory=lambda: defaultdict(list))
     refunds_by_order: dict[str, list[Record]] = field(default_factory=lambda: defaultdict(list))
@@ -86,6 +89,14 @@ class MatchIndex:
     issues: list[str] = field(default_factory=list)
 
     # ------------------------------------------------------------------ helpers
+    def paid_by(self) -> dict[str, str]:
+        """payment_id -> statement_line_id. The first credit when several paid one transfer."""
+        pairs = [(pid, line) for line, pid in sorted(self.bank_payment.items(), reverse=True)]
+        return dict(pairs + [(pid, line) for line, parts in sorted(self.bank_split.items(), reverse=True) for pid in parts])
+
+    def pays_for(self, line: str) -> frozenset[str]:
+        return frozenset(self.bank_split.get(line) or filter(None, [self.bank_payment.get(line)]))
+
     def captures(self, order_id: str) -> list[Record]:
         return sorted(self.pays_by_order.get(order_id, ()), key=_pay_sort)
 
@@ -431,9 +442,17 @@ def _match_transfers(ix: MatchIndex, config: EngineConfig, assumed: Mapping[str,
             ix.bank_order[credit] = oid
             ix.transfers_by_order[oid].append(b)
     taken = set(assumed.values())
-    for m in resolve_transfers([b for b in transfer_credits(ix) if b.key not in assumed],
+    if config.named_transfers:
+        _match_named(ix, [b for b in transfer_credits(ix) if b.key not in assumed],
+                     [p for p in open_transfers(ix) if p.key not in taken], config)
+        taken = taken | set(ix.paid_by())
+    for m in resolve_transfers([b for b in transfer_credits(ix) if b.key not in ix.bank_payment],
                                [p for p in open_transfers(ix) if p.key not in taken], config.transfer_window_days):
         b, p = m.credit, m.payment
+        if config.named_transfers and p is not None and (names := named_orders(ix, b)) and ix.pay_order.get(p.key) not in names:
+            ix.ambiguities.append(Ambiguity("ambiguous_match", str(r(b)), "the amount fits one payment, but the text names another order",
+                                            (str(r(p)), *(f"sales_orders:{oid}" for oid in sorted(names)))))
+            continue
         if p is None:
             found, reason = (("payments", "amount+date window match several payments" if len(m.candidates) > 1 else
                               "amount and date fit one payment, but the payer name differs") if m.contested is b else
@@ -448,6 +467,24 @@ def _match_transfers(ix: MatchIndex, config: EngineConfig, assumed: Mapping[str,
         if oid:
             ix.bank_order[b.key] = oid
             ix.transfers_by_order[oid].append(b)
+
+
+def _match_named(ix: MatchIndex, credits: list[Record], pays: list[Record], config: EngineConfig) -> None:
+    """Book each part of a credit to the order its text names. The surplus of a credit stays unapplied."""
+    for found in match_named(ix, credits, pays, config, _same_payer):
+        for b, p, amount in found.parts:
+            oid = ix.pay_order[p.key]
+            ix.bank_payment.setdefault(b.key, p.key)
+            ix.bank_order.setdefault(b.key, oid)
+            whole = amount == b.get("amount_vnd")
+            if not whole:
+                ix.bank_split.setdefault(b.key, {})[p.key] = amount
+            # Same record and reference, only its part of the money: evidence keeps pointing at the real bank line.
+            ix.transfers_by_order[oid].append(b if whole else replace(b, fields={**b.fields, "amount_vnd": amount}))
+            ix.links.append(Link("bank->payment", r(b), r(p), "order code in the bank text, sums equal"
+                                 + (", surplus kept apart" if found.surplus else ""), "MT-TRF-02"))
+        if found.surplus:
+            ix.surplus[found.surplus[0].key] = found.surplus[1]
 
 
 def _match_provider_debits(ix: MatchIndex) -> None:
@@ -490,7 +527,12 @@ def _allocate(ix: MatchIndex) -> None:
         if k in payout_keys:
             continue
         cls = ix.bank_class[k]
-        if k in ix.bank_order:
+        if k in ix.bank_split:
+            if k in ix.surplus:
+                ix.allocations.append(Allocation("bank->unapplied", r(b), None, ix.surplus[k], "AL-05"))
+            for pid, amount in sorted(ix.bank_split[k].items()):
+                ix.allocations.append(Allocation("bank->order", r(b), Ref("sales_orders", ix.pay_order[pid]), amount, "AL-04"))
+        elif k in ix.bank_order:
             ix.allocations.append(Allocation("bank->order", r(b), Ref("sales_orders", ix.bank_order[k]),
                                              b.get("amount_vnd"), "AL-04"))
         elif cls.is_sales:

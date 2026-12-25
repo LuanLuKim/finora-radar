@@ -54,7 +54,7 @@ def _name(ref: str) -> str:
 
 def transfer_leads(ix: MatchIndex, refs: Iterable[str], window_days: int) -> dict[str, Record]:
     """Credits and rival payments an investigator must rule out before explaining an unmatched transfer."""
-    matched = set(ix.bank_payment.values())
+    matched = set(ix.paid_by())
     mine = [p for p in open_transfers(ix) if p.ref.short() in refs and p.key not in matched]
     credits, leads = transfer_credits(ix), {}
     for p in mine:
@@ -98,7 +98,7 @@ class AllocationTrial:
     def __init__(self, ix: MatchIndex, visible: Mapping[str, Record], expected_net: Mapping[str, int | None],
                  window_days: int) -> None:
         self.ix, self.visible, self.expected_net, self.window = ix, visible, expected_net, window_days
-        self.credit_of = {pid: key for key, pid in ix.bank_payment.items()}
+        self.credit_of = ix.paid_by()
         self.batch_of = {b.key: sid for sid, rows in ix.bank_by_settlement.items() for b in rows}
         self.credits = {b.key: b for b in transfer_credits(ix)}
         self.payments = {p.key: p for p in open_transfers(ix)}
@@ -180,7 +180,7 @@ class AllocationTrial:
         ix, b, p = self.ix, self.ix.bank_lines[bid], self.ix.payments[pid]
         reasons, extra = [], {}
         owner = (f'settlements:{self.batch_of[bid]}' if bid in self.batch_of else
-                 f'payments:{ix.bank_payment[bid]}' if ix.bank_payment.get(bid, pid) != pid else None)
+                 f'payments:{ix.bank_payment[bid]}' if bid in ix.bank_payment and pid not in ix.pays_for(bid) else None)
         if owner:
             owner = self._shown(owner)
             extra['allocated_to'] = owner
@@ -210,7 +210,7 @@ class AllocationTrial:
                 reasons.append(('payment_matched', f'Giao dịch {pid} đã khớp với báo có {_name(other)}.'))
         if reasons:
             return 'infeasible', reasons, extra
-        if ix.bank_payment.get(bid) == pid:
+        if pid in ix.pays_for(bid):
             rivals = self.fits['b', bid] + self.fits['p', pid] - 2
             # A payer name only narrows candidates. Say so when it was the deciding factor.
             return 'confirmed', [('confirmed', 'Quy tắc đã ghép cặp này.' + (

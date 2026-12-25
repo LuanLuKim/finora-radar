@@ -30,7 +30,7 @@ def related_records(scope, index, records: Mapping[str, Record], snapshot, merch
     """Unallocated credits and open payments around this case, the orders behind those payments, and their tickets."""
     from backend.financial_intelligence.matching import open_transfers, transfer_credits
     leads: dict[str, Record] = {}
-    matched = set(index.bank_payment.values())
+    matched = set(index.paid_by())
     mine = [p for p in open_transfers(index) if p.ref.short() in records and p.key not in matched]
     free = [b for b in transfer_credits(index) if b.key not in index.bank_payment]
     for payment in mine:

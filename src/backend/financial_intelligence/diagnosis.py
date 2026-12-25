@@ -22,6 +22,7 @@ from .customer_balance import RefundBalance, customer_balance
 from .forecast import charge_forecasts, expected_components, first_overdue_date, forecast_order, primary_capture
 from .matching import MatchIndex, transfer_block, transfer_credits
 from .model import Dim, ExpectedFacts, Finding, ImpactItem, Obligation, OrderState
+from .named_transfers import small_surplus
 
 FEE_COMPONENTS = ("payment_fee", "commission", "withholding", "shipping_fee")
 
@@ -228,7 +229,8 @@ def _unclaimed_credits(ix: MatchIndex, pay: Record | None, order: Record, cfg: E
             or (order.get("fulfillment_status") or "") not in cfg.fulfilled_statuses):
         return []
     start = pay.get("initiated_at").date()
-    return [b for b in transfer_credits(ix) if b.key not in ix.bank_payment
+    # The surplus of a transfer that named another order may be the money of this one, so its customer is not chased either.
+    return [b for b in transfer_credits(ix) if (b.key not in ix.bank_payment or ix.surplus.get(b.key, 0) >= pay.get("amount_vnd"))
             and -1 <= (b.get("booking_date") - start).days <= 2 * cfg.transfer_window_days]
 
 
@@ -298,12 +300,18 @@ def diagnose(ctx: EvaluationContext, policy: PolicySnapshot, ix: MatchIndex, cap
             if a.transfer_credits:
                 _set_comparison_net(policy, o, f)
                 amt = sum(b.get("amount_vnd") for b in a.transfer_credits)
-                bk.add(*scope, "TRANSFER_UNMATCHED", "DX-TRF-01",
+                extra = sum(ix.surplus.get(b.key, 0) for b in a.transfer_credits)
+                if extra and not small_surplus(cfg, amt, extra):
+                    bk.d.uncertainties.append(Uncertainty("transfer_surplus", f"sales_orders:{oid}",
+                                                          "the customer sent more than this order costs"))
+                bk.add(*scope, "TRANSFER_UNMATCHED", "DX-TRF-04" if extra else "DX-TRF-01",
+                       "the order named in the bank text is paid in full, the surplus is kept apart" if extra else
                        "bank credit matched one-to-one to the transfer, but the payment is still marked pending",
                        ev_order + [f"bank_statement:{b.key}" for b in a.transfer_credits]
                        + ([f"payments:{pay.key}"] if pay else []),
                        [(Dim.UNAPPLIED, amt, "bank_credit", "matched credit")], 0,
-                       obligation=("allocate_receipt", "merchant_finance", amt, False, True))
+                       obligation=("allocate_receipt", "merchant_finance", amt, False, True),
+                       details=dict(surplus_vnd=extra, surplus_small=small_surplus(cfg, amt, extra)) if extra else None)
                 st["money"] = "unapplied"
                 continue
             if _paid_status(ctx, o) and _books_cash(a.ar) > 0:

@@ -1,6 +1,6 @@
 # Trạng thái
 
-Phát triển từ Finora `8ef0d00`. Bản này đạt 365 test Python và 36 test giao diện (25/12/2026).
+Phát triển từ Finora `8ef0d00`. Bản này đạt 422 test Python và 36 test giao diện (25/12/2026).
 
 | Mốc | Phần đã có | Còn thiếu |
 |---|---|---|
