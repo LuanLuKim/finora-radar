@@ -84,3 +84,14 @@ def test_a_match_stays_only_when_the_reader_quotes_words_that_are_there(monkeypa
 def test_nobody_is_asked_when_code_has_a_reason(monkeypatch):
     left, seen = reviewed(propose(monkeypatch, TWO, [(500 * K, 'AN', STOCK)], BOTH), STOCK, None)
     assert left.trace['proposed_links'][0]['ground'] == 'sender_bought_all' and not seen
+
+
+@pytest.mark.parametrize('text, near', [('CK DH2001 VA DH1002', True), ('CK DH1001 VA DH100', True), ('CK DH101 DH1002', True), (STOCK, False), ('CK DH1001', False)])
+def test_a_code_one_slip_away_is_a_hint_for_exactly_these_orders(monkeypatch, text, near):
+    group = propose(monkeypatch, TWO, [(500 * K, 'BINH', text)], BOTH)
+    assert ('near_code' in group['clues']) is near
+
+
+def test_a_slip_that_spells_another_order_points_nowhere(monkeypatch):
+    group = propose(monkeypatch, [*TWO, (90 * K, 'CHI')], [(500 * K, 'BINH', 'CK DH1001 DH1003')], BOTH)
+    assert 'near_code' not in group['clues']

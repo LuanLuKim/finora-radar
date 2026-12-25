@@ -8,6 +8,7 @@ from backend.agents.people import LABEL, fold
 from backend.financial_intelligence.matching import norm_name
 
 from .case_file import TEXT_FIELD
+from .near_codes import nearly_named
 from .recheck import reconcile_all
 from .timing import before_bill, timing
 
@@ -151,7 +152,7 @@ def checked_links(proposed: list[dict], scope, quotes: dict[str, list[str]]) -> 
         accepted.append(dict(
             links=[dict(source=source, target=target, order=f"sales_orders:{scope.records[target].get('order_id')}")
                    for source, target in group],
-            total_vnd=paid, support=support, clues=sorted({*_clues(scope, orders, support), *(('clock',) if timed else ())}), status='needs_accountant',
+            total_vnd=paid, support=support, clues=sorted({*_clues(scope, orders, support), *(('clock',) if timed else ()), *(('near_code',) if nearly_named(scope, frozenset(group)) else ())}), status='needs_accountant',
             checks=dict(_checks(scope, sources, payments), clock=clock.get(group[0][0]) if len(group) == 1 else None, recheck=trial),
             after_fee=any(scope.partner_of(scope.records[ref]) for ref in payments),
             taken_off_vnd=-sum(min(scope.part(scope.records[ref]), 0) for ref in payments)))

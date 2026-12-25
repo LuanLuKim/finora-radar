@@ -16,7 +16,7 @@ from backend.agents.runner import run_agent
 
 from .case_file import TEXT_FIELD
 
-GROUNDS_VERSION = 'grounds-v2'
+GROUNDS_VERSION = 'grounds-v3'
 SCHEMA = {'type': 'object', 'additionalProperties': False, 'required': ['chi_ra_don', 'trich'],
           'properties': {'chi_ra_don': {'type': 'boolean'}, 'trich': {'type': 'string', 'maxLength': 200}}}
 ORDER_FIELDS = ('order_ref', 'order_time', 'person', 'items', 'city', TEXT_FIELD)
@@ -39,6 +39,7 @@ RULES = (
     GroundRule('partner_statement', lambda group: group['after_fee']),          # priced with the contract before it gets here
     GroundRule('bill_time', _clue('clock')),
     GroundRule('sender_bought_all', lambda group: group['checks'].get('sender_bought_all', False)),
+    GroundRule('near_code', _clue('near_code')),                                # one slip away, and the sums agree
     GroundRule('named_in_text', _clue('buyer_name', 'goods')),
     GroundRule('other_paper', _clue('ticket', 'order_note')),
 )

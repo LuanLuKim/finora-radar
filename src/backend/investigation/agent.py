@@ -27,7 +27,7 @@ from .ways import plans_for_case
 
 
 EVIDENCE_PROFILE = 'case-file-v2'
-LEFT_OPEN = ('You left this money open, yet only one reconciled way pays the orders the credit names: {}. Propose every pair of '
+LEFT_OPEN = ('You left this money open, yet only one reconciled way pays the orders the credit names or almost spells out: {}. Propose every pair of '
              'that way, or keep it open and quote the words that say the money is for something else.')
 
 def _first_reads(tools, *, wording: bool):

@@ -50,6 +50,7 @@ FINDING_VI = {
     "DX-BATCH-01": "Cần đối chiếu các dòng chi tiết, tổng lô và giao dịch trên sao kê.",
     "DX-SUB-01": "Bảng kê thiếu phần trợ giá dự kiến. Kiểm tra điều kiện hưởng trợ giá của sàn.",
     "CV-01": "Chưa đủ giấy tờ để kết luận đơn này.",
+    "CV-02": "Chứng từ khác có nhắc tới giao dịch này, nhưng sổ đang thiếu dòng. Chưa kết luận.",
     "DX-MAP-01": "Phần mềm bán hàng và cổng thanh toán ghi khoản tiền này cho hai đơn khác nhau. Tạm tính theo cổng thanh toán.",
     "DX-PART-01": "Hàng đã giao nhưng khách mới trả một phần tiền.",
     "DX-PART-02": "Hàng đã giao nhưng tổng tiền khách đã trả ít hơn giá trị đơn.",

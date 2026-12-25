@@ -8,6 +8,7 @@
 | Dữ liệu demo, dev, holdout | Tự sinh từ seed 44 | Không đọc dữ liệu Hack4Biz |
 | Thông báo mẫu `datasets/vnpt/notice.*` | Nhóm tự soạn | Ảnh do máy dựng, không phải bản scan thật |
 | Đọc ảnh thông báo | Tesseract và mô hình `vie` của tessdata_fast (Apache-2.0), tesserocr (MIT) | Chạy trên máy, thay cho VNPT SmartReader |
+| Phát hiện sổ thiếu dòng (`witness.py`) | Viết mới, theo ý của FinRCA-AI-Bench (MIT): chỉ kết luận "không có" khi bảng đủ dòng | Không chép mã |
 | Gemma `gemma-4-26b` | Máy chủ của trường UIT | Mô hình Gemma 4 theo Apache-2.0. Gợi ý tham khảo, tắt được |
 
 Mười sáu khiếu nại, ảnh biên nhận mẫu và 300 ca lịch sử của phần điều tra (`datasets/vnpt/mei-*.json`, `bien-nhan-*`) do `scripts/vnpt/mei_world.py` tự sinh, không có dữ liệu người thật.
@@ -26,6 +27,7 @@ Kiểm tra ngày 24/12/2026. Tất cả đều cho phép dùng thương mại.
 | Thành phần | Dùng để | Giấy phép |
 |---|---|---|
 | openpyxl, et-xmlfile | Đọc Excel | MIT |
+| RapidFuzz | Gợi ý khi mã đơn gõ sai hoặc bị cắt | MIT |
 | pypdf, pypdfium2 | Đọc PDF | BSD-3-Clause, Apache-2.0 |
 | defusedxml | Đọc XML an toàn | PSF |
 | cryptography | Mã hóa bản sao lưu | Apache-2.0 hoặc BSD-3-Clause |

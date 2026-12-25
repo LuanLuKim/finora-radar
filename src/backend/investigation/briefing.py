@@ -18,7 +18,7 @@ SHAPES = {'one_credit_many_orders': 'một báo có trả nhiều đơn', 'many_
           'none': 'không đề xuất ghép tiền'}
 CLUES = {'order_code': 'vài số của mã đơn nằm trong nội dung chuyển khoản', 'goods': 'tên hàng trong nội dung chuyển khoản trùng hàng của đơn',
          'buyer_name': 'nội dung chuyển khoản nhắc người mua của đơn', 'order_note': 'ghi chú của đơn', 'ticket': 'phiếu hỗ trợ của đơn',
-         'clock': 'giờ tạo hóa đơn so với giờ tiền về'}
+         'near_code': 'mã đơn gõ sai hoặc bị cắt, gần đúng với đơn', 'clock': 'giờ tạo hóa đơn so với giờ tiền về'}
 
 
 def _json(value) -> str:

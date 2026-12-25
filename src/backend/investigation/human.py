@@ -25,6 +25,7 @@ DISPOSITION_KIND = 'HumanDisposition'
 Disposition = Literal['confirmed', 'corrected', 'rejected']
 _TASK_QUESTIONS = {
     'ambiguous_match': 'Chứng từ gốc ghi mã giao dịch nào cho khoản này?',
+    'missing_rows': 'Có thể bổ sung dòng mà chứng từ khác nhắc tới, nhưng sổ này chưa có không?',
     'coverage_gap': 'Có thể bổ sung chứng từ cho kỳ đối soát đang thiếu không?',
     'rail_unverified': 'Biên nhận giao dịch ghi phương thức thanh toán nào?',
     'transfer_surplus': 'Khách có nói phần tiền dư là trả cho đơn khác, tiền tip hay chuyển nhầm không?',

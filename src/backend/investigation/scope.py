@@ -9,8 +9,10 @@ from backend.financial_intelligence.context import EvaluationContext
 from backend.financial_intelligence.engine import index_context
 from backend.financial_intelligence.matching import CAPTURE_OK, norm_name, transfer_block
 from backend.financial_intelligence.model import FinancialStateRelease
+from .missing_rows import suppose
 from .remittance import scan_cod
 from .case_file import people_of, related_records
+from .surplus import explain
 from .simulation import AllocationTrial, batch_leads, transfer_leads
 from .timing import before_bill
 
@@ -165,6 +167,8 @@ class CaseScope(ReleasedCase):
                     order.order_id == finding.scope_id and (order.refund_balance or {}).get('status') == 'unverified'
                     for order in self.orders):
                 facts.append(dict(kind='unverified_refund', source_refs=refs))
+            elif rows := details.get('missing_rows'):
+                facts.append(dict(kind='missing_rows', source_refs=refs, rows=rows, supposed=suppose(self, finding.scope_id, rows)))
             elif (finding.code == 'ORDER_MAPPING_ERROR' and details.get('payment_id')
                   and details['payment_id'] not in seen):
                 # Both accounting legs refer to a single reallocation.
@@ -195,7 +199,7 @@ class CaseScope(ReleasedCase):
             elif finding.code in {'ENG_BATCH_HEADER_GAP', 'ENG_BATCH_BANK_GAP', 'ENG_PAYOUT_REVERSAL'}:
                 facts.append(dict(kind='batch', source_refs=refs, **{key: details[key] for key in (
                     'stage', 'lines_vnd', 'header_vnd', 'bank_vnd')}))
-        facts = self._statement_conflicts() + facts
+        facts = self._statement_conflicts() + facts + explain(self._index, self._ctx.engine_config, {order.order_id for order in self.orders})
         human = self.review_binding.get('human_review', {})
         if human.get('status') in ('disputed', 'reported_remittance'):
             facts.append(dict(kind='human_objection', source_refs=[], signal=human['status'],

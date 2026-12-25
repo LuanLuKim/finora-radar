@@ -16,16 +16,17 @@ from backend.financial_intelligence.diagnosis import diagnose
 from backend.financial_intelligence.integrity import check_integrity
 from backend.financial_intelligence.matching import build_index
 
+from .near_codes import nearly_named
 from .ways import plans_for_case
 
-RECHECK_VERSION = 'recheck-v4'
+RECHECK_VERSION = 'recheck-v5'
 MAX_TRIED = 300   # about a millisecond each, so every way of an ordinary case is tried
 MAX_LISTED = 12
 HOW_TO_READ = (
     'Code listed the ways free money can pay these orders in full, up to three orders or three credits each, and reconciled the '
     'shop again with every one. `closes` means the way is possible, not that it is true. Weigh each way against the wording, '
     'the people, the times and the tickets. `named` lists the orders of that way whose code the credit itself writes out, '
-    '`named_elsewhere` the orders it writes out that this way does not pay, and `tickets` the tickets on its orders. Read '
+    '`named_elsewhere` the orders it writes out that this way does not pay, `nearly_named` is true when the credit writes codes one slip or a bank cut away from exactly these orders, and `tickets` the tickets on its orders. Read '
     'the text to see whether it pays, refuses or corrects a named order. Propose the way those signs support when no other way fits them as well. The '
     'accountant confirms it, so a missing order code alone is no reason to hold back. Leave the money open when two ways '
     'fit the signs equally, or when the wording says the money is for something else.')
@@ -164,6 +165,8 @@ def signs(scope, plan) -> dict:
     tickets = [ref for ref, row in scope.records.items() if row.collection == 'ops_tickets' and row.get('order_id') in paid]
     found = dict(named=[f'sales_orders:{key}' for key in sorted(named & paid)],
                  named_elsewhere=[f'sales_orders:{key}' for key in sorted(named - paid)], tickets=sorted(tickets))
+    if not named and nearly_named(scope, plan):
+        found['nearly_named'] = True
     return {key: value for key, value in found.items() if value}
 
 
@@ -179,15 +182,16 @@ def hypotheses(scope) -> dict:
 
 
 def singled_out(scope) -> tuple[tuple[str, str], ...] | None:
-    """The only way that closes and pays every order the credit names. None when no way or several ways do."""
+    """The only way that closes and pays every order the credit names, or else almost names. None when no way or several ways do."""
     own = {order.order_id for order in scope.orders}
-    fits = []
+    fits, near = [], []
     for plan in plans_for_case(scope)[:MAX_TRIED]:
         found = signs(scope, plan)
-        if (found.get('named') and not found.get('named_elsewhere')
+        if ((found.get('named') and not found.get('named_elsewhere') or found.get('nearly_named'))
                 and own & {scope.records[target].get('order_id') for _, target in plan}
                 and recheck(scope, plan)['status'] == 'closes'):
-            fits.append(tuple(sorted(plan)))
+            (fits if found.get('named') else near).append(tuple(sorted(plan)))
+    fits = fits or near
     return fits[0] if len(fits) == 1 else None
 
 

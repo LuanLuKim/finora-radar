@@ -18,6 +18,22 @@ def _money(value: int | None) -> str:
     return f'{value:,} đ'.replace(',', '.') if value is not None else 'chưa có số liệu'
 
 
+_SOURCE_NAMES = {'payments': 'sổ giao dịch', 'bank_statement': 'sao kê ngân hàng'}
+_DUTY_NAMES = {'refund_customer': 'hoàn khách', 'collect_from_customer': 'thu thêm của khách', 'collect_from_partner': 'đòi đối tác',
+               'verify_settlement': 'kiểm tra lại với đối tác'}
+
+
+def _supposed(result: dict | None) -> str:
+    """What the trial run would leave to do. Never worded as a conclusion."""
+    if result is None or result['money_state'] == 'unknown':
+        return ''
+    duties = [f"{_DUTY_NAMES[row['kind']]} {_money(row['amount_vnd'])}" for row in result['duties'] if row['kind'] in _DUTY_NAMES and row['amount_vnd']]
+    if duties:
+        return f" Thử thêm dòng này rồi đối soát lại thì còn: {', '.join(duties)}."
+    outcome = {'in_transit': 'tiền đang chờ về', 'received': 'đơn đã đủ tiền', 'batch_review': 'lô trả tiền vẫn còn chênh lệch, phải kiểm tra lô'}
+    return f" Thử thêm dòng này rồi đối soát lại thì {outcome[result['money_state']]}." if result['money_state'] in outcome else ''
+
+
 def _review(fact: dict) -> dict:
     """Name the proposition limited by a source, separately from M1's cause code."""
     kind = fact['kind']
@@ -38,6 +54,17 @@ def _review(fact: dict) -> dict:
     elif kind == 'unverified_refund':
         against = 'Đã xác định được số còn phải hoàn.'
         text = 'Chưa đủ căn cứ xác định số còn phải hoàn. Cần đối chiếu từng biên nhận với giao dịch thu gốc.'
+    elif kind == 'missing_rows':
+        against = 'Các sổ đã đủ dòng để kết luận về đơn này.'
+        text = ' '.join(f"{', '.join(ref.split(':', 1)[1] for ref in row['witnesses'])} nhắc tới mã {row['value']} ({_money(row['amount_vnd'])}), "
+                        f"nhưng {_SOURCE_NAMES[row['source']]} không có dòng này." for row in fact['rows'])
+        text += ' Chưa kết luận thiếu tiền hay thu thừa. Cần bổ sung dòng thiếu.' + _supposed(fact['supposed'])
+    elif kind == 'surplus':
+        against = 'Khoản dư là doanh thu hoặc tiền tip.'
+        text = (f"Khách chuyển dư {_money(fact['amount_vnd'])} so với đơn {fact['order']} ({_money(fact['due_vnd'])}). " + {
+            'other_order': f"Phần dư bằng đúng đơn {fact['other']} đang chờ của cùng người gửi. Xác nhận với khách rồi mới ghép.",
+            'slipped_zero': 'Số chuyển gấp đúng 10 lần tiền đơn, có thể khách gõ thừa số 0. Hỏi khách trước khi hoàn.',
+            'unknown': 'Chưa có chứng từ nói phần dư để làm gì. Hỏi khách: trả đơn khác, tiền tip hay chuyển nhầm.'}[fact['sign']])
     elif kind == 'mapping':
         against = 'Mã đơn trên hệ thống bán hàng khớp với mã đơn của cổng thanh toán.'
         text = ('Cùng một khoản thu được gắn với hai mã đơn khác nhau. '
@@ -123,6 +150,9 @@ def fallback_report(scope: CaseScope, report_id: str, prompt_version: str, cache
     for row in reviews:
         if row['kind'] == 'reported_remittance':
             missing.extend(dict(what=gap, holder='accountant') for gap in row['missing'])
+        elif row['kind'] == 'missing_rows':
+            missing.extend(dict(what=f"Dòng có mã {gap['value']} trong {_SOURCE_NAMES[gap['source']]}",
+                                holder='bank' if gap['source'] == 'bank_statement' else 'payment_provider') for gap in row['rows'])
     questions = trace['question_gaps'] = scope.decision_gaps()
     missing.extend(dict(what=gap['missing'], holder=gap['holder']) for gap in questions)
     if reviews:

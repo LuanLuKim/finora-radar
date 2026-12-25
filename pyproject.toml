@@ -3,7 +3,7 @@ name = "finora-engine"
 version = "0.1.0"
 description = "Finora C01 Data Integration + C02 Financial Intelligence engine (Hack4Biz S1 R2 T2)"
 requires-python = ">=3.11"
-dependencies = ["openpyxl>=3.1,<4", "pypdf>=5,<8", "defusedxml>=0.7,<1",
+dependencies = ["openpyxl>=3.1,<4", "pypdf>=5,<8", "defusedxml>=0.7,<1", "rapidfuzz>=3,<5",
                 "tzdata; sys_platform == 'win32'"]
 
 [project.optional-dependencies]

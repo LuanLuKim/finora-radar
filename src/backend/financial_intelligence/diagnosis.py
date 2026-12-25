@@ -23,6 +23,7 @@ from .forecast import charge_forecasts, expected_components, first_overdue_date,
 from .matching import MatchIndex, transfer_block, transfer_credits
 from .model import Dim, ExpectedFacts, Finding, ImpactItem, Obligation, OrderState
 from .named_transfers import small_surplus
+from .witness import MissingRow, missing_credits, missing_payments
 
 FEE_COMPONENTS = ("payment_fee", "commission", "withholding", "shipping_fee")
 
@@ -183,7 +184,8 @@ def _settlement_gaps(bk: _Book, ix: MatchIndex, has: dict) -> set[str]:
         gaps = []
         if lines is not None and lines != header and has["settlement_components"]:
             gaps.append(("ENG_BATCH_HEADER_GAP", "detail_minus_header", lines - header))
-        if bank is not None and header != bank and has["bank_absence"]:
+        # The credits on file already differ from the batch. An export that may lack rows is a reason to check, not to stay silent.
+        if bank is not None and header != bank:
             gaps.append(("ENG_BATCH_BANK_GAP", "header_minus_bank", header - bank))
         for code, stage, gap in gaps:
             dim = Dim.SHORTFALL if gap > 0 else Dim.EXCESS
@@ -244,6 +246,7 @@ def diagnose(ctx: EvaluationContext, policy: PolicySnapshot, ix: MatchIndex, cap
 
     misallocated = _mapping_corrections(bk, ix)
     batch_review = _settlement_gaps(bk, ix, has)
+    unseen = missing_payments(ix)
 
     contested: dict[str, set[str]] = {}
     for item in ix.ambiguities:
@@ -275,6 +278,19 @@ def diagnose(ctx: EvaluationContext, policy: PolicySnapshot, ix: MatchIndex, cap
                    details={"capabilities": gap_caps, "gaps": list(gaps)})
             bk.d.uncertainties.append(Uncertainty("coverage_gap", f"sales_orders:{oid}", why, gaps))
             st["unknown"] = True
+
+        def behind(rows: list[MissingRow]) -> None:
+            """Another source quotes rows this one does not hold, so nothing may rest on their absence."""
+            why = "another source quotes records that are missing here"
+            refs = tuple(ref for row in rows for ref in row.witnesses)
+            bk.add(*scope, "ENG_COVERAGE_UNKNOWN", "CV-02", why, [*ev_order, *refs], exposure=None,
+                   details={"missing_rows": [row.as_dict() for row in rows]})
+            bk.d.uncertainties.append(Uncertainty("missing_rows", f"sales_orders:{oid}", why, candidates=refs))
+            st["unknown"] = True
+
+        if unseen.get(oid):
+            behind(unseen[oid])
+            continue
 
         if oid in misallocated and not a.ok_captures:
             st["money"] = "misallocated"
@@ -411,7 +427,7 @@ def diagnose(ctx: EvaluationContext, policy: PolicySnapshot, ix: MatchIndex, cap
         captured = sum(p.get("amount_vnd") or 0 for p in a.ok_captures)
         if (method not in cfg.carrier_methods and (len(a.ok_captures) > 1 or captured != o.get("customer_payable_vnd"))
                 and None not in a.components_by_payment and (legs := charge_forecasts(ix, policy, o, a.ok_captures))):
-            _by_charge(bk, ctx, policy, ix, o, f, a, legs, excluded, st, unknown, has, oid in batch_review)
+            _by_charge(bk, ctx, policy, ix, o, f, a, legs, excluded, st, unknown, behind, has, oid in batch_review)
             continue
 
         if a.received_lines:
@@ -455,6 +471,9 @@ def diagnose(ctx: EvaluationContext, policy: PolicySnapshot, ix: MatchIndex, cap
             if not has[need]:
                 unknown([need], "cannot tell in-transit from received with current coverage")
                 continue
+            if lost := missing_credits(ix, a.ok_captures, ctx.as_of):
+                behind(lost)
+                continue
             recheck = first_overdue_date(due)
             bk.add(*scope, "IN_TRANSIT", "DX-TRANSIT-01", "payout not due yet (within SLA + grace)",
                    ev_order + [f"payments:{pay.key}"], [(Dim.TRANSIT, net, "expected_net", "expected net")], 0,
@@ -471,7 +490,7 @@ def diagnose(ctx: EvaluationContext, policy: PolicySnapshot, ix: MatchIndex, cap
 
 
 # ---------------------------------------------------------------------------- one order, several charges
-def _by_charge(bk: _Book, ctx, policy, ix, o: Record, f: ExpectedFacts, a: OrderActuals, legs: dict, excluded: set[str], st, unknown,
+def _by_charge(bk: _Book, ctx, policy, ix, o: Record, f: ExpectedFacts, a: OrderActuals, legs: dict, excluded: set[str], st, unknown, behind,
                has, in_batch_review: bool) -> None:
     """Follow every charge until its own money arrives. One payout received says nothing about the others."""
     arrived = [p for p in a.ok_captures if p.key in a.components_by_payment]
@@ -494,6 +513,9 @@ def _by_charge(bk: _Book, ctx, policy, ix, o: Record, f: ExpectedFacts, a: Order
             unknown(["payout_absence"], "payout of one charge cannot be confirmed with current coverage")
             return
         (late if ctx.as_of_date > due else waiting).append(p)
+    if lost := missing_credits(ix, waiting, ctx.as_of):
+        behind(lost)
+        return
     # Invoice-level deductions are recognized once, on the first charge of the order.
     whole = lambda p: sum(legs[p.key].components[k] for k in ("commission", "withholding", "shipping_fee", "platform_subsidy")) if p is a.ok_captures[0] else 0
     net = lambda rows: sum(p.get("amount_vnd") + legs[p.key].components["payment_fee"] + whole(p) for p in rows)
