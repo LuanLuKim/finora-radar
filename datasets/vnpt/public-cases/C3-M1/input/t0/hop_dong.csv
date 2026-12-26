@@ -1,0 +1,2 @@
+﻿Mã điều khoản,Phương thức,Hiệu lực từ,Hiệu lực đến,Phí (bps),Phí cố định,Phí tối thiểu,Phí tối đa,Cách tính
+DK-01,MAC_DINH,2026-01-01T00:00:00+07:00,,110,0,,,"Tính % rồi làm tròn nửa lên, kẹp vào mức tối thiểu và tối đa, sau đó cộng phí cố định. Theo giờ thanh toán của đơn."

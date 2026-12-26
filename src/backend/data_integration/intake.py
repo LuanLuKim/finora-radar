@@ -84,13 +84,15 @@ def parse_csv(data: bytes, spec: CollectionSpec, artifact: SourceArtifact, encod
         return None, [intake_issue("SCHEMA_DUPLICATE_COLUMN", Severity.BLOCKING, Retryability.FIX_SOURCE,
                                    "header contains duplicate column names", "Re-export with unique columns.",
                                    spec.name)]
-    unknown = [c for c in header if c not in spec.column_names]
+    # Accept declared optional extensions even when absent from the default export header.
+    accepted = {f.name for f in spec.fields}
+    unknown = [c for c in header if c not in accepted]
     if unknown:
         issues.append(intake_issue("SCHEMA_UNKNOWN_COLUMN", Severity.WARNING, Retryability.NONE,
                              f"{len(unknown)} columns have no mapped semantics",
                              "Review the profile if these columns matter.", spec.name))
     rows = []
-    mapped = [(index, name) for index, name in enumerate(header) if name in spec.column_names]
+    mapped = [(index, name) for index, name in enumerate(header) if name in accepted]
     try:
         for number, values in enumerate(reader, start=1):
             locator = f"row:{number}"

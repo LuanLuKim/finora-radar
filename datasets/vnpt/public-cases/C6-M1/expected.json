@@ -1,0 +1,127 @@
+{
+ "ma": "C6-M1",
+ "nang_luc": "C6",
+ "ten": "Hai sổ ghi hai số khác nhau cho cùng một khoản hoàn",
+ "cho_de_sai": "Tự chọn một số",
+ "luat_lay_tu": "Ca mẫu",
+ "cham": [
+  "mau_thuan",
+  "hoi"
+ ],
+ "moc": {
+  "t0": {
+   "PO2611031282": {
+    "chenh": 424443,
+    "da_giai_thich": 224443,
+    "con_thieu": 200000,
+    "trang_thai": "MAU_THUAN",
+    "khoan": [
+     {
+      "loai": "fee",
+      "don": "WEB-9401778",
+      "so_tien": 1441,
+      "ma_dong": [
+       "L32985903"
+      ]
+     },
+     {
+      "loai": "fee",
+      "don": "SO2787172",
+      "so_tien": 4532,
+      "ma_dong": [
+       "L19302806"
+      ]
+     },
+     {
+      "loai": "fee",
+      "don": "DH1743017",
+      "so_tien": 759,
+      "ma_dong": [
+       "L69915809"
+      ]
+     },
+     {
+      "loai": "fee",
+      "don": "WEB-8870457",
+      "so_tien": 6149,
+      "ma_dong": [
+       "L69511212"
+      ]
+     },
+     {
+      "loai": "fee",
+      "don": "SO4483296",
+      "so_tien": 6149,
+      "ma_dong": [
+       "L18279615"
+      ]
+     },
+     {
+      "loai": "fee",
+      "don": "DH1755418",
+      "so_tien": 3597,
+      "ma_dong": [
+       "L61321518"
+      ]
+     },
+     {
+      "loai": "fee",
+      "don": "DH5797448",
+      "so_tien": 3784,
+      "ma_dong": [
+       "L16687721"
+      ]
+     },
+     {
+      "loai": "fee",
+      "don": "DH7264747",
+      "so_tien": 19107,
+      "ma_dong": [
+       "L29014624"
+      ]
+     },
+     {
+      "loai": "fee",
+      "don": "SO1124052",
+      "so_tien": 5225,
+      "ma_dong": [
+       "L72456827"
+      ]
+     },
+     {
+      "loai": "refund",
+      "don": "SO1124052",
+      "so_tien": 166000,
+      "ma_dong": [
+       "L46016528",
+       "CH95218130"
+      ]
+     },
+     {
+      "loai": "fee",
+      "don": "WEB-1663499",
+      "so_tien": 7700,
+      "ma_dong": [
+       "L68825537"
+      ]
+     }
+    ],
+    "mau_thuan": {
+     "ma_dong": [
+      "L84811438",
+      "H16059440"
+     ],
+     "so_tien": [
+      200000,
+      150000
+     ]
+    },
+    "hoi": {
+     "ai": "DOI_TAC",
+     "so_tien": 50000,
+     "ve": "số tiền hoàn đúng"
+    }
+   }
+  }
+ }
+}

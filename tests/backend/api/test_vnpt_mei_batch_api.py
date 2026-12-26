@@ -39,12 +39,12 @@ def test_the_batch_reads_the_same_sources_as_single_runs(site):
 def test_other_partners_and_other_versions_of_a_table_are_not_shared(site):
     batch(site, cases=['KN-02', 'KN-07'])                                   # P01 and P03
     assert all('shared_from' not in s for s in file_of(site, 'KN-07')['runs'][0]['steps'])
-    a, b = new(site), new(site)
+    a, b = new(site, channel='VI'), new(site, channel='QR')
     for case, synced in ((a, SYNC), (b, dict(synced_to='2026-12-30T00:00:00+07:00'))):
         assert attach(site, case, 'LEDGER', LEDGER.format('Thất bại'), **synced)[0] == 200
     batch(site, cases=[a, b])
     assert 'shared_from' not in file_of(site, b)['runs'][0]['steps'][0]
-    c = new(site)
+    c = new(site, channel='ATM')
     assert attach(site, c, 'LEDGER', LEDGER.format('Thất bại'), **SYNC)[0] == 200                 # the very same file as a
     batch(site, cases=[a, c])
     assert file_of(site, c)['runs'][0]['steps'][0]['shared_from'] == a

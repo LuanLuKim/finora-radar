@@ -197,3 +197,35 @@ test('a terms scenario is marked as a simulation and keeps the bank figure', asy
   await view.submit(form({ partner: 'P01', rail: 'CARD', from: '2026-11-01', bps: '', days: '3' }));
   assert.match(node.innerHTML, /Thiếu căn cứ để tính: .*lịch làm việc/);
 });
+
+test('accounting work distinguishes missing money and escaped alternatives from a confirmed payment', async () => {
+  const board = {merchant_id:'M1',release_id:'REL-M1',pending:[{key:{business_id:'late',origin_period:'12'},open_vnd:null,
+    action:'missing_source',missing:['bank_statement']}], cases:[{case_id:'dx',case:{external_case_id:'case'},
+    publication:{alternatives:[{row_id:'<ref>',review_only:true,delta_vnd:1,rank:1}],revision:2},
+    work:{open_vnd:0,action:'investigate'}}]};
+  const {view,node} = load(undefined,async path => path.endsWith('/discrepancies') ? board : overview('M1'));
+  await view.mount(node,'M1');
+  await view.act('tab:work');
+  for (const text of ['late','Chưa có','0 ₫','&lt;ref&gt;','Chưa phân bổ','Sao kê']) assert.ok(node.innerHTML.includes(text),text);
+  assert.ok(!node.innerHTML.includes('<ref>'));
+});
+
+test('accounting opens a scoped dossier with evidence and a draft, and rejects stale snapshots', async () => {
+  const scope = {merchant_id:'M1',release_id:'REL-M1',version:9};
+  const board = {...scope,pending:[],cases:[{case_id:'dx',case:{external_case_id:'case'},
+    result:{},work:{action:'investigate',open_vnd:87}}]};
+  const file = {...scope,case_id:'dx',text:'Bằng chứng <doc>\nBản nháp chưa gửi',plan:{next:{title:'Sổ hoàn tiền'}}};
+  const {view,node,calls} = load(undefined,async path => path.endsWith('/dossier') ? file :
+    path.endsWith('/discrepancies') ? board : overview('M1'));
+  await view.mount(node,'M1');
+  await view.act('tab:work');
+  assert.match(node.innerHTML,/Hồ sơ điều tra/);
+  await view.act('dossier:dx');
+  assert.ok(calls.at(-1).path.endsWith('/discrepancies/dx/dossier'));
+  assert.match(node.innerHTML,/Bằng chứng &lt;doc&gt;.*Bản nháp chưa gửi/s);
+  file.version++;
+  await view.act('tab:work');
+  await view.act('dossier:dx');
+  assert.doesNotMatch(node.innerHTML,/Bằng chứng/);
+  assert.match(node.innerHTML,/tải lại/i);
+});

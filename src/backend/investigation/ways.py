@@ -7,7 +7,7 @@ from itertools import combinations
 from .simulation import _NEEDED, _money
 
 MAX_ORDERS, MAX_TAKEN_OFF, MAX_COMBINED = 3, 2, 4
-WAYS_VERSION = 'ways-v2'
+WAYS_VERSION = 'ways-v3'
 
 Links = frozenset  # of (credit ref, ref of what it pays or what was taken off it)
 
@@ -34,6 +34,21 @@ def options(scope) -> dict[frozenset, list[Links]]:
             if sum(row.get('amount_vnd') for row in group) == parts[ref]:
                 found[frozenset(row.ref.short() for row in group)].append(frozenset((row.ref.short(), ref) for row in group))
     return found
+
+
+def with_rest(scope) -> list[Links]:
+    """One customer transfer that pays one order of this case in full and brings more. Only when no set of orders takes the whole amount.
+
+    The amount proves nothing here, so the words have to. The rest is never explained by code or model: it waits for the accountant.
+    """
+    own = {order.order_id for order in scope.orders}
+    whole = {source for used in options(scope) for source in used}
+    credits = [(ref, row) for ref, row in scope.records.items() if row.collection == 'bank_statement' and ref not in whole
+               and scope.is_free_credit(row.key) and scope.partner_of(row) is None]
+    bills = [(ref, row, scope.part(row)) for ref, row in scope.records.items() if row.collection == 'payments'
+             and row.get('order_id') in own and scope.partner_of(row) is None]
+    return [frozenset({(source, target)}) for source, credit in sorted(credits, key=lambda x: x[0]) for target, bill, due in bills
+            if due and credit.get('amount_vnd') > due and scope.can_pay(credit, bill)]
 
 
 def plans_for_case(scope) -> list[Links]:

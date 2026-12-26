@@ -17,9 +17,9 @@ from backend.financial_intelligence.integrity import check_integrity
 from backend.financial_intelligence.matching import build_index
 
 from .near_codes import nearly_named
-from .ways import plans_for_case
+from .ways import plans_for_case, with_rest
 
-RECHECK_VERSION = 'recheck-v5'
+RECHECK_VERSION = 'recheck-v6'
 MAX_TRIED = 300   # about a millisecond each, so every way of an ordinary case is tried
 MAX_LISTED = 12
 HOW_TO_READ = (
@@ -30,6 +30,12 @@ HOW_TO_READ = (
     'the text to see whether it pays, refuses or corrects a named order. Propose the way those signs support when no other way fits them as well. The '
     'accountant confirms it, so a missing order code alone is no reason to hold back. Leave the money open when two ways '
     'fit the signs equally, or when the wording says the money is for something else.')
+MAX_WITH_REST = 8
+REST_HOW_TO_READ = (
+    'No set of open orders takes the whole of these credits. This is the one exception to equal sums: a credit may pay one order in full and '
+    'bring more. The amount is no sign here. Propose a pair only when the wording of the credit points to that order, by its code (also '
+    'misspelled) or by a sign the shop has explained in its lessons, and cite those words. Otherwise leave the money open. The rest stays '
+    'apart for the accountant: do not say it is a tip, a debt or income.')
 _LINE = {'refunds': 'refund', 'cod_shipments': 'shipping_fee'}
 
 
@@ -112,8 +118,8 @@ def payments_of(scope, pairs) -> frozenset | None:
     return frozenset(plan)
 
 
-def recheck(scope, plan) -> dict:
-    """Run the reconciliation again with this match and report what changed, order by order."""
+def recheck(scope, plan, rest_vnd: int = 0) -> dict:
+    """Run the reconciliation again with this match and report what changed, order by order. ``rest_vnd`` stays unallocated."""
     ctx = scope._ctx
     built = _what_if(scope, plan)
     if built is None:
@@ -124,7 +130,7 @@ def recheck(scope, plan) -> dict:
     result = diagnose(trial, ctx.policy, index, assess_capabilities(ctx.snapshot, ctx.as_of_date))
     problems = ['books_do_not_balance'] if check_integrity(snapshot, index, result) else []
     paid = {source: scope.records[source].get('amount_vnd') for source, _ in plan}
-    if sum(paid.values()) != sum(scope.part(scope.records[target]) for target in {target for _, target in plan}):
+    if sum(paid.values()) - rest_vnd != sum(scope.part(scope.records[target]) for target in {target for _, target in plan}):
         problems.append('totals_differ')
     if index.unbalanced_settlements - scope._index.unbalanced_settlements:
         problems.append('payout_differs_from_contract')
@@ -181,6 +187,21 @@ def hypotheses(scope) -> dict:
     return dict(how_to_read=HOW_TO_READ, ways=listed, **more) if ways else {}
 
 
+def rest_of(scope, plan) -> int:
+    """What the credits of this plan bring above the orders it pays."""
+    return sum(scope.records[ref].get('amount_vnd') for ref in {source for source, _ in plan}) - sum(
+        scope.part(scope.records[ref]) for ref in {target for _, target in plan})
+
+
+def rest_hypotheses(scope) -> dict:
+    """Credits that pay an order of this case and bring more, each one reconciled. Shown apart from the ways that agree to the dong."""
+    ways = [dict(links=[f'{source} -> {target}' for source, target in plan], left_vnd=rest_of(scope, plan), **signs(scope, plan))
+            for plan in with_rest(scope)[:MAX_TRIED] if recheck(scope, plan, rest_of(scope, plan))['status'] == 'closes']
+    ways.sort(key=lambda way: (not way.get('named'), not way.get('nearly_named'), way['links']))
+    more = dict(also_possible=len(ways) - MAX_WITH_REST) if len(ways) > MAX_WITH_REST else {}
+    return dict(how_to_read=REST_HOW_TO_READ, ways=ways[:MAX_WITH_REST], **more) if ways else {}
+
+
 def singled_out(scope) -> tuple[tuple[str, str], ...] | None:
     """The only way that closes and pays every order the credit names, or else almost names. None when no way or several ways do."""
     own = {order.order_id for order in scope.orders}
@@ -195,13 +216,13 @@ def singled_out(scope) -> tuple[tuple[str, str], ...] | None:
     return fits[0] if len(fits) == 1 else None
 
 
-def reconcile_all(scope, links) -> dict:
+def reconcile_all(scope, links, rest_vnd: int = 0) -> dict:
     """The proposed match and every other way to use the same money, each reconciled on its own.
 
     When another way closes too, reconciling cannot choose between them and the wording or the clock has to.
     """
     plan = frozenset(links)
-    others = [other for other in plans_for_case(scope) if other != plan]
+    others = [] if rest_vnd else [other for other in plans_for_case(scope) if other != plan]
     tried = others[:MAX_TRIED]
-    return dict(recheck(scope, plan), others_tried=len(tried), others_left=len(others) - len(tried),
+    return dict(recheck(scope, plan, rest_vnd), others_tried=len(tried), others_left=len(others) - len(tried),
                 others_close=sum(recheck(scope, other)['status'] == 'closes' for other in tried))

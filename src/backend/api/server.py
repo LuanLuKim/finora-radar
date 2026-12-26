@@ -489,6 +489,8 @@ def make_handler(api: FinoraApi, quiet: bool = False):
                     raise HttpError(401, 'unauthenticated')
                 try:
                     principal = api.principal(actor)
+                    if 'importer' in principal.roles.values():
+                        raise PermissionError('channel identity not allowed over HTTP')
                 except PermissionError as exc:
                     raise HttpError(401, 'unauthenticated') from exc
                 if url.path == '/api/session' and method == 'GET':
@@ -581,8 +583,8 @@ def main() -> None:
         print(f"[backend] sync deferred: {exc}", flush=True)
     httpd = serve(api, int(os.environ.get("FINORA_API_PORT", "8000")))
     print(f"[backend] listening on http://127.0.0.1:{httpd.server_address[1]}", flush=True)
-    from . import case_monitor, policy_monitor
-    stop_monitors = [case_monitor.start_monitor(api), policy_monitor.start_monitor(api)]
+    from . import case_monitor, policy_monitor, reconciliation_cycle
+    stop_monitors = [case_monitor.start_monitor(api), policy_monitor.start_monitor(api), *reconciliation_cycle.start(api)]
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:

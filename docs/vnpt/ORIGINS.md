@@ -39,3 +39,7 @@ Kiểm tra ngày 24/12/2026. Tất cả đều cho phép dùng thương mại.
 
 Mã Finora cũ còn đầu nối tùy chọn tới Gemini và GPT, là dịch vụ có điều khoản riêng. Radar không dùng chúng.
 Đầu nối VNPT AI do nhóm tự viết. Thông tin về dạng API lấy từ mã công khai của các đội trước, không chép mã của họ.
+
+## Nhập liệu và sau đối soát
+
+Bộ ca công khai trong datasets/vnpt/public-cases và kênh giả lập do nhóm tạo. So sánh dòng ghi có trong credit_trace.py có dùng một đoạn của ReconPilot, bản e05496e, theo MIT. Giữ thông báo tại src/backend/investigation/ReconPilot.LICENSE. Thử nghiệm xếp hạng dùng scikit-learn (BSD-3-Clause) và RapidFuzz (MIT). Các trọng số thử nghiệm bên ngoài không nằm trong gói.

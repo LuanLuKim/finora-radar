@@ -218,6 +218,11 @@ def test_a_failed_refund_gives_nothing_back():
 @pytest.mark.parametrize('rows', [(refund('R1', 'T1'), refund('R2', 'T2')), (refund('R1', 'T2'), refund('R2', 'T2'))])
 def test_more_money_back_than_one_charge_is_asked_about(rows):
     out, found = asked(*TWO, *rows)
-    assert out['result']['verdict'] == 'REVERSED' and out['result']['net_vnd'] == 0
-    assert found == [('REFUND', mei.SOURCES['REVERSALS'].provider)]
+    if rows[0].fields['txn_id'] == rows[1].fields['txn_id']:
+        assert out['result']['verdict'] is None and out['result']['needs'] == 'reversal'
+        assert out['result']['net_vnd'] is None
+        assert [m['source'] for m in out['result']['missing']] == ['REVERSALS']
+    else:
+        assert out['result']['verdict'] == 'REVERSED' and out['result']['net_vnd'] == 0
+        assert found == [('REFUND', mei.SOURCES['REVERSALS'].provider)]
     assert asked(*TWO, refund('R1', 'T2'))[1] == []

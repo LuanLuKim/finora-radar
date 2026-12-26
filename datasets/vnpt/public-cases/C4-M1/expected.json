@@ -1,0 +1,206 @@
+{
+ "ma": "C4-M1",
+ "nang_luc": "C4",
+ "ten": "Khoản hoàn trong bảng kê bị hủy ở bản sau",
+ "cho_de_sai": "Giữ nguyên nhân cũ",
+ "luat_lay_tu": "Ca mẫu",
+ "cham": [
+  "bo_can_cu"
+ ],
+ "moc": {
+  "t0": {
+   "PO2611031925": {
+    "chenh": 383543,
+    "da_giai_thich": 383543,
+    "con_thieu": 0,
+    "trang_thai": "DU",
+    "khoan": [
+     {
+      "loai": "fee",
+      "don": "SO3069138",
+      "so_tien": 935,
+      "ma_dong": [
+       "L81048103"
+      ]
+     },
+     {
+      "loai": "fee",
+      "don": "WEB-7594721",
+      "so_tien": 1298,
+      "ma_dong": [
+       "L48891206"
+      ]
+     },
+     {
+      "loai": "fee",
+      "don": "SO3282097",
+      "so_tien": 45012,
+      "ma_dong": [
+       "L34706909"
+      ]
+     },
+     {
+      "loai": "fee",
+      "don": "SO9199223",
+      "so_tien": 6259,
+      "ma_dong": [
+       "L91212012"
+      ]
+     },
+     {
+      "loai": "fee",
+      "don": "WEB-7047691",
+      "so_tien": 5434,
+      "ma_dong": [
+       "L64719815"
+      ]
+     },
+     {
+      "loai": "fee",
+      "don": "SO8544151",
+      "so_tien": 1584,
+      "ma_dong": [
+       "L72096318"
+      ]
+     },
+     {
+      "loai": "fee",
+      "don": "DH6573476",
+      "so_tien": 847,
+      "ma_dong": [
+       "L86216021"
+      ]
+     },
+     {
+      "loai": "fee",
+      "don": "SO3046912",
+      "so_tien": 1177,
+      "ma_dong": [
+       "L53524524"
+      ]
+     },
+     {
+      "loai": "fee",
+      "don": "WEB-1808127",
+      "so_tien": 7997,
+      "ma_dong": [
+       "L17068227"
+      ]
+     },
+     {
+      "loai": "refund",
+      "don": "WEB-1808127",
+      "so_tien": 254000,
+      "ma_dong": [
+       "L24525228",
+       "CH92316530"
+      ]
+     },
+     {
+      "loai": "refund",
+      "don": "WEB-7594721",
+      "so_tien": 59000,
+      "ma_dong": [
+       "L73087135"
+      ]
+     }
+    ],
+    "bo_can_cu": []
+   }
+  },
+  "t1": {
+   "PO2611031925": {
+    "chenh": 383543,
+    "da_giai_thich": 324543,
+    "con_thieu": 59000,
+    "trang_thai": "CON_THIEU",
+    "khoan": [
+     {
+      "loai": "fee",
+      "don": "SO3069138",
+      "so_tien": 935,
+      "ma_dong": [
+       "L81048103"
+      ]
+     },
+     {
+      "loai": "fee",
+      "don": "WEB-7594721",
+      "so_tien": 1298,
+      "ma_dong": [
+       "L48891206"
+      ]
+     },
+     {
+      "loai": "fee",
+      "don": "SO3282097",
+      "so_tien": 45012,
+      "ma_dong": [
+       "L34706909"
+      ]
+     },
+     {
+      "loai": "fee",
+      "don": "SO9199223",
+      "so_tien": 6259,
+      "ma_dong": [
+       "L91212012"
+      ]
+     },
+     {
+      "loai": "fee",
+      "don": "WEB-7047691",
+      "so_tien": 5434,
+      "ma_dong": [
+       "L64719815"
+      ]
+     },
+     {
+      "loai": "fee",
+      "don": "SO8544151",
+      "so_tien": 1584,
+      "ma_dong": [
+       "L72096318"
+      ]
+     },
+     {
+      "loai": "fee",
+      "don": "DH6573476",
+      "so_tien": 847,
+      "ma_dong": [
+       "L86216021"
+      ]
+     },
+     {
+      "loai": "fee",
+      "don": "SO3046912",
+      "so_tien": 1177,
+      "ma_dong": [
+       "L53524524"
+      ]
+     },
+     {
+      "loai": "fee",
+      "don": "WEB-1808127",
+      "so_tien": 7997,
+      "ma_dong": [
+       "L17068227"
+      ]
+     },
+     {
+      "loai": "refund",
+      "don": "WEB-1808127",
+      "so_tien": 254000,
+      "ma_dong": [
+       "L24525228",
+       "CH92316530"
+      ]
+     }
+    ],
+    "bo_can_cu": [
+     "L73087135"
+    ]
+   }
+  }
+ }
+}

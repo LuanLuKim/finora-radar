@@ -64,12 +64,34 @@ def _history() -> tuple[mei.Memory, tuple]:
     return memory, tuple(trial)
 
 
-def _checks(store, mid: str) -> dict[str, dict]:
+def _challenged(store, mid: str, case_id: str, check: dict) -> str | None:
+    # Files use Vietnam time, checks and runs use UTC.
+    since = datetime.fromisoformat(check['at'])
+    runs = _runs(store, mid, case_id)
+    if runs and (ran := datetime.fromisoformat(runs[-1]['created_at'])) > since:
+        if runs[-1]['result']['verdict'] not in (None, check['verdict']):
+            return 'ANSWER_CHANGED'
+        since = ran
+    for kind in (files.TABLE, files.CONFIRMED, files.LETTER):
+        if any(datetime.fromisoformat(r.get('received_at', r['at'])) > since for r in files.stored(store, mid, kind, case_id)):
+            return 'NEW_EVIDENCE'
+    return None
+
+
+def _checks(store, mid: str, challenges: dict | None = None) -> dict[str, dict]:
     """The newest verification of each case. One without a verdict was withdrawn."""
     out = {}
     for row in sorted((r['payload'] for r in store.list(ZONE, CHECK, mid)), key=lambda r: (r['case_id'], r['number'])):
         out[row['case_id']] = row
-    return {cid: row for cid, row in out.items() if row['verdict'] and row['independent']}
+    active = {}
+    for cid, row in out.items():
+        if row['verdict'] and row['independent']:
+            reason = _challenged(store, mid, cid, row)
+            if not reason:
+                active[cid] = row
+            elif challenges is not None:
+                challenges[cid] = reason
+    return active
 
 
 def _memory(store, mid: str, learned: list[str]) -> mei.Memory:
@@ -266,23 +288,30 @@ def policy_search(store, state: dict, case_id: str, query: str) -> dict:
     return complaint_policy.look_up(files.load('policy-passages.json'), files.case_of(store, mid, case_id)['complaint'], files._text(query, 300, 'Câu hỏi', 2))
 
 
+def _case_status(run, verified, challenged, handed_over, clock):
+    if challenged:
+        return dict(status='REOPENED', next_step='PERSON', challenge=challenged)
+    status = ('VERIFIED' if verified else 'HANDED_OVER' if handed_over else 'NEW' if not run else
+              'IN_PROGRESS' if run['stop_reason'] == 'WAITING' else 'ANSWERED' if run['result']['verdict'] else 'WAITING_EVIDENCE')
+    return dict(status=status, next_step=None if verified else _next_step(run, clock), challenge=None)
+
+
 def overview(store, state: dict) -> dict:
     mid, latest = state['ctx'].merchant_id, {}
     for run in _runs(store, mid):
         latest[run['case_id']] = run
-    checks, sent = _checks(store, mid), {r['payload']['case_id'] for r in store.list(ZONE, HANDOFF, mid)}
+    challenges = {}
+    checks, sent = _checks(store, mid, challenges), {r['payload']['case_id'] for r in store.list(ZONE, HANDOFF, mid)}
     cases = []
     for cid, case in files.all_cases(store, mid).items():
         c, run = case['complaint'], latest.get(cid)
         times = [datetime.fromisoformat(n[1]) for n in c['notices']]
-        status = ('VERIFIED' if cid in checks else 'HANDED_OVER' if cid in sent else 'NEW' if not run else
-                  'IN_PROGRESS' if run['stop_reason'] == 'WAITING' else 'ANSWERED' if run['result']['verdict'] else 'WAITING_EVIDENCE')
         clock = _policy(state, case, checks.get(cid), brief=True)
-        cases.append(dict(case_id=cid, title=c['title'], amount_vnd=c['amount_vnd'], partner_id=c['partner_id'], at=c['notices'][0][1], status=status,
+        cases.append(dict(case_id=cid, title=c['title'], amount_vnd=c['amount_vnd'], partner_id=c['partner_id'], at=c['notices'][0][1],
                           provisional=run and run['result'].get('provisional'), recheck=_recheck(store, mid, case, run, max(files.latest(store, mid, case), run['as_of'] if run else '')),
                           gap_seconds=int((max(times) - min(times)).total_seconds()), can_wait='later' in c, own=not case['rows'],
                           verdict=run and run['result']['verdict'], stop_reason=run and run['stop_reason'], runs=run['run'] if run else 0,
-                          clock=clock, waits_for=_waits_for(run), next_step=None if status == 'VERIFIED' else _next_step(run, clock)))
+                          clock=clock, waits_for=_waits_for(run), **_case_status(run, cid in checks, challenges.get(cid), cid in sent, clock)))
     trial, checked = _history()[1], sorted(map(_check_key, checks.values()))
     memory = _memory(store, mid, checked)
     rules = mei_rules.stored(store, mid)
@@ -303,6 +332,7 @@ def _investigate(store, mid: str, case: dict, lessons: tuple, options: dict) -> 
     asked, rewritten = mei_rules.rewrite(known['complaint'], [x for x in mei_rules.stored(store, mid) if x['rule_id'] in wanted])
     out = mei.investigate(index, complaint_of(asked), _memory(store, mid, options.get('learned', [])), lessons=lessons,
                           cross_check=options['cross_check'], limit=options['steps'], graph=graph,
+                          prerequisites_only=options.get('prerequisites_only', False),
                           known={k['source']: k['status'] for k in skip}, second_from=options.get('second_from'),
                           doubt_from=options.get('doubt_from'), says=options.get('says'), opened=options.get('opened'), findings=options.get('findings'))
     rows = {r.id: r for r in index.rows.values()}
@@ -380,7 +410,7 @@ def _run(store, mid: str, principal, case: dict, lessons: list[dict], *, steps=N
     case_id, partner, before = case['complaint']['case_id'], case['complaint']['partner_id'], _runs(store, mid, case['complaint']['case_id'])
     # What a case already knows is never forgotten: a newer cut or a second source stays in use for every later run.
     as_of = max([files.latest(store, mid, case, later), *(r['options']['as_of'] for r in before)])
-    options = dict(as_of=as_of, steps=steps, cross_check=cross or any(r['options']['cross_check'] for r in before),
+    options = dict(as_of=as_of, steps=steps, prerequisites_only=books is not None, cross_check=cross or any(r['options']['cross_check'] for r in before),
                    lessons=[x['lesson_id'] for x in lessons if x['status'] == 'ACTIVE'],
                    learned=sorted(_check_key(c) for cid, c in _checks(store, mid).items() if cid != case_id),
                    rules=[x['rule_id'] for x in mei_rules.stored(store, mid) if x['status'] == 'ACTIVE'],
@@ -466,10 +496,13 @@ def _of_case(store, mid: str, kind: str, case_id: str) -> list[dict]:
 def case_file(store, state: dict, case_id: str, replay: int | None = None) -> dict:
     mid = state['ctx'].merchant_id
     case, runs = files.case_of(store, mid, case_id), _runs(store, mid, case_id)
+    challenges = {}
+    check = _checks(store, mid, challenges).get(case_id)
     out = dict(case_id=case_id, complaint={k: case['complaint'][k] for k in ('title', 'amount_vnd', 'partner_id', 'account', 'notices', 'opened_at')},
                runs=runs, letters=files.letters(store, mid, case_id), sample_letters=len(files.sample_letters(case_id)), senders={k: v[0] for k, v in mei_agent.SENDERS.items()}, statements=files.statements(store, mid, case_id), sample_words=case['complaint'].get('words'), feedback=_of_case(store, mid, NOTE, case_id), handoffs=_of_case(store, mid, HANDOFF, case_id),
                verifications=_of_case(store, mid, CHECK, case_id), has_sample=(files.FOLDER / f'bien-nhan-{case_id}.png').is_file(),
-               similar=_alike(store, mid, case_id), policy=_policy(state, case, _checks(store, mid).get(case_id)), **files.attachments(store, mid, case_id))
+               similar=_alike(store, mid, case_id), policy=_policy(state, case, check), **files.attachments(store, mid, case_id))
+    out.update(_case_status(runs[-1] if runs else None, check, challenges.get(case_id), out['handoffs'], out['policy']['clock']))
     if replay is not None:
         old = next((r for r in runs if r['run'] == replay), None)
         if old is None:

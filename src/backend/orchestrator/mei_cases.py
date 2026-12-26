@@ -14,7 +14,7 @@ from backend.common.canonical import digest
 from backend.data_integration import complaint_sources as tables
 from backend.investigation import complaint_words, mei, mei_agent
 
-from .assurance import ZONE, _commit, _guard
+from .assurance import ZONE, _commit, _guard, _repeat, _version
 
 CASE, TABLE, RECEIPT, CONFIRMED = 'mei_case', 'mei_source', 'mei_receipt', 'mei_receipt_confirmed'
 WORDS, WORDS_OK = 'mei_statement', 'mei_statement_confirmed'
@@ -126,6 +126,11 @@ def receipt_modes(store, mid: str, case_id: str, as_of: str) -> dict[str, int]:
 
 
 # ------------------------------------------------------------------------------------------------ writing
+def _complaint_identity(c: Mapping) -> tuple:
+    notices = sorted((at, ref or '') for _, at, ref in c['notices'])
+    return c['account'], c['partner_id'], c.get('channel', 'VI'), c['amount_vnd'], notices
+
+
 def create(store, state: dict, principal, body: dict) -> dict:
     release, mid = state['release'], state['ctx'].merchant_id
     request, version = _guard(body, {'title', 'amount_vnd', 'account', 'partner_id', 'notices', 'channel'}, release)
@@ -147,7 +152,16 @@ def create(store, state: dict, principal, body: dict) -> dict:
     complaint = dict(given, case_id=cid, merchant_id=mid, amount_vnd=amount, opened_at=at, as_of=at,
                      notices=[[f'TB-{cid}-{i}', t, r] for i, (t, r) in enumerate(sorted(zip(times, refs), key=lambda x: x[0]), 1)])
     payload = dict(case_id=cid, complaint=complaint, created_by=principal.account_id, at=at, simulation=True)
-    return _commit(store, mid, principal, release, request, version, mark, CASE, cid, payload, dict(case_id=cid, complaint=complaint))
+    identity = _complaint_identity(complaint)
+    with store.transaction(mid):
+        if done := _repeat(store, mid, request, mark):
+            return dict(done, existing=True)
+        for case in all_cases(store, mid).values():
+            old = case['complaint']
+            if _complaint_identity(old) == identity:
+                return dict(case_id=old['case_id'], complaint=old, existing=True, version=_version(store, mid))
+        return _commit(store, mid, principal, release, request, version, mark, CASE, cid, payload,
+                       dict(case_id=cid, complaint=complaint, existing=False))
 
 
 def attach_source(store, state: dict, principal, case_id: str, body: dict) -> dict:
@@ -230,7 +244,9 @@ def attach_letter(store, state: dict, principal, case_id: str, body: dict) -> di
                       text=_text(squeeze(body.get('text')), 3000, 'Nội dung thư', 5))]
     mark = digest(['mei-letter', case_id, given])
     base = 'THU-' + digest([mid, request, mark])[:8].upper()
-    rows = [dict(dict(at=now(), **x) if 'at' not in x else x, letter=f'{base}-{i}', case_id=case_id, prepared='at' in x, created_by=principal.account_id) for i, x in enumerate(given, 1)]
+    received = now()
+    rows = [dict(x, at=x.get('at', received), received_at=received, letter=f'{base}-{i}', case_id=case_id,
+                 prepared='at' in x, created_by=principal.account_id) for i, x in enumerate(given, 1)]
     return _commit(store, mid, principal, release, request, version, mark, LETTER, rows[0]['letter'], rows[0], dict(case_id=case_id, letters=rows),
                    [(LETTER, r['letter'], r, 0) for r in rows[1:]])
 

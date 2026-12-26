@@ -4,6 +4,7 @@ from .identity import Principal, Role
 _ALL = frozenset({'owner', 'manager', 'accountant'})
 _FINANCE = frozenset({'owner', 'accountant'})
 _PERMISSIONS = {
+    'import': frozenset({'importer'}),
     'read': _ALL, 'investigate': _FINANCE, 'dispose': _FINANCE, 'propose': _FINANCE,
     'approve_1': _FINANCE, 'approve_2': _FINANCE, 'handoff': _FINANCE,
     'confirm_knowledge': _FINANCE, 'consent': frozenset({'owner'}),

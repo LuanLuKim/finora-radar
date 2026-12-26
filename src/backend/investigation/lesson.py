@@ -114,7 +114,7 @@ def _reader(subject, statement, llm, as_of, mode):
                                                            source_refs=['trial:lesson@1']), 'trial')
         knowledge.confirm(trial, Principal('trial', 'trial', {mid: 'accountant'}, explicit=True), item.item_id,
                           item.version, merchant_id=mid)
-        return run_investigation(trial, ctx, release, case_key, llm, as_of, mode=mode, force=True)
+        return run_investigation(trial, ctx, release, case_key, llm, as_of, mode=mode, force=True, try_without=False)
 
     return read
 

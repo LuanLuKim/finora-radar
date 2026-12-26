@@ -32,7 +32,7 @@ def _plain(value):
 
 # Outputs computed from one financial release. The insert re-checks that the release is still active.
 _RELEASE_BOUND = frozenset({'Z4a', 'Z5', 'Z7a', 'Z7b'})
-_ACCESS = ('owner', 'manager', 'accountant')
+_ACCESS = ('owner', 'manager', 'accountant', 'importer')
 
 
 class Store:
@@ -50,11 +50,11 @@ class Store:
     @staticmethod
     def _migrate_memberships(connection: sqlite3.Connection) -> None:
         schema = connection.execute("SELECT sql FROM sqlite_master WHERE name='account_merchants'").fetchone()[0]
-        if "'accountant'" in schema:
+        if "'importer'" in schema:
             return
         connection.execute('ALTER TABLE account_merchants RENAME TO account_merchants_legacy')
         connection.execute("CREATE TABLE account_merchants (account_id TEXT NOT NULL, merchant_id TEXT NOT NULL, "
-                           "access TEXT NOT NULL CHECK(access IN ('owner', 'manager', 'accountant')), "
+                           "access TEXT NOT NULL CHECK(access IN ('owner', 'manager', 'accountant', 'importer')), "
                            "position INTEGER NOT NULL, PRIMARY KEY(account_id, merchant_id))")
         connection.execute('INSERT INTO account_merchants SELECT account_id, merchant_id, access, position '
                            'FROM account_merchants_legacy')
@@ -309,7 +309,8 @@ class Store:
                     raise VersionConflict('receipt bound to another release')
                 role = connection.execute('SELECT access FROM account_merchants WHERE account_id=? AND merchant_id=?',
                                           (receipt['actor'], mid)).fetchone()
-                if not role or role[0] not in ('owner', 'accountant'):
+                allowed = ('importer',) if receipt.get('channel_import') and 'bundle' in receipt else ('owner','accountant')
+                if not role or role[0] not in allowed:
                     raise PermissionError('membership changed')
                 bundle = 'bundle' in receipt
                 kind = 'source_bundle' if bundle else 'refund_csv'

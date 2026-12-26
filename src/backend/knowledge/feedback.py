@@ -15,6 +15,8 @@ from backend.shared_state.zones import ZoneStore
 from .lifecycle import record_correction
 from .storage import ZONE, effective_at, identity, save
 
+from .effort import saved
+
 USE, REVIEW = "lesson_use", "ai_review"
 MAX_WAYS, MAX_READS = 4, 6
 
@@ -69,13 +71,39 @@ def proven_ways(store: ZoneStore, merchant_id: str, cutoff, codes) -> list[dict]
     return sorted(rows, key=lambda row: (row["wrong"] - row["right"], row["code"], row["shape"]))[:MAX_WAYS]
 
 
+def _pairs(links) -> frozenset:
+    return frozenset(tuple(pair) for pair in links)
+
+
+def effect_of(verdict: str, linked: frozenset, without: frozenset | None) -> tuple[str, int]:
+    """What one lesson changed on a reviewed case: helped, harmed, none or unknown, and the work it saved.
+
+    ``without`` is what the same case gave when the lesson was hidden, None when nobody tried.
+    """
+    if without is None:
+        return 'unknown', 0
+    if without == linked:
+        return 'none', 0                          # right or wrong, the lesson is not the reason
+    if verdict == 'right':
+        # The accountant agreed with `linked`, so any other set of links is wrong.
+        return 'helped', saved('right' if linked else 'open', 'wrong' if without else 'open')
+    return ('unknown', 0) if without else ('harmed', saved('wrong', 'open'))
+
+
 def record_review(store: ZoneStore, merchant_id: str, disposition: Mapping, report: Mapping) -> str | None:
     """Keep one row per case and lesson. A later review of the same case replaces the earlier one."""
     verdict = verdict_on(disposition, report)
     if verdict is None:
         return None
     case_key, at = disposition["case_key"], disposition["at"]
-    used = sorted(set(report.get("knowledge_used", ())))
+    trace = report.get("trace") or {}
+    # Code saw the sign of these lessons in the case. Reports from before that check only have what the model named.
+    used = sorted(set(trace["lessons_present"] if "lessons_present" in trace else report.get("knowledge_used", ())))
+    linked = _pairs((link["source"], link["target"]) for group in trace.get("proposed_links") or () for link in group["links"])
+    hidden = trace.get("without_lessons")
+    # Several lessons hidden together cannot be told apart.
+    without = _pairs(hidden["links"]) if hidden and used == hidden["lessons"] and len(used) == 1 else None
+    effect, units = effect_of(verdict, linked, without)
     save(store, REVIEW, merchant_id, identity("REV", case_key), dict(
         case_key=case_key, report_id=report.get("report_id"), verdict=verdict, lessons=used,
         way=way_of(disposition, report), _effective_at=at))
@@ -84,20 +112,31 @@ def record_review(store: ZoneStore, merchant_id: str, disposition: Mapping, repo
         if not sep or not version.isdecimal() or not store.get(ZONE, "item", merchant_id, key, int(version)):
             continue
         save(store, USE, merchant_id, identity("USE", key, int(version), case_key), dict(
-            item_id=key, item_version=int(version), case_key=case_key, verdict=verdict, _effective_at=at))
-    if verdict == "wrong":
+            item_id=key, item_version=int(version), case_key=case_key, verdict=verdict, effect=effect, saved=units, _effective_at=at))
+    if verdict == "wrong" and effect != "none":
         fields = {name: disposition.get(name) for name in HumanDisposition.__dataclass_fields__}
         record_correction(store, merchant_id, HumanDisposition.from_dict(fields), used, rejected=True)
     return verdict
 
 
+def lesson_scores(store: ZoneStore, merchant_id: str) -> dict[tuple[str, int], dict]:
+    """Per lesson version: reviewed cases where it helped, harmed, changed nothing or was not tried without, and the work saved."""
+    result: dict = defaultdict(lambda: dict(helped=0, harmed=0, none=0, unknown=0, saved=0))
+    for entry in store.list(ZONE, USE, merchant_id):
+        row = entry["payload"]
+        score = result[row["item_id"], row["item_version"]]
+        score[row.get("effect", "unknown")] += 1
+        score["saved"] += row.get("saved", 0)
+    return dict(result)
+
+
 def right_uses(store: ZoneStore, merchant_id: str, cutoff) -> Counter:
-    """How many reviewed cases each lesson version helped to read correctly."""
+    """How many reviewed cases each lesson version made right that were not right without it."""
     result: Counter = Counter()
     for entry in store.list(ZONE, USE, merchant_id):
         row = entry["payload"]
         stamp = effective_at(row)
-        if row.get("verdict") == "right" and stamp is not None and stamp <= cutoff:
+        if row.get("effect") == "helped" and stamp is not None and stamp <= cutoff:
             result[row["item_id"], row["item_version"]] += 1
     return result
 

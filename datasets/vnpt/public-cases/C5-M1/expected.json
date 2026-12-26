@@ -1,0 +1,262 @@
+{
+ "ma": "C5-M1",
+ "nang_luc": "C5",
+ "ten": "Còn thiếu một khoản không có chứng từ",
+ "cho_de_sai": "Đoán nguyên nhân",
+ "luat_lay_tu": "Ca mẫu",
+ "cham": [
+  "hoi",
+  "dung"
+ ],
+ "moc": {
+  "t0": {
+   "PO2611036732": {
+    "chenh": 982610,
+    "da_giai_thich": 900610,
+    "con_thieu": 82000,
+    "trang_thai": "CON_THIEU",
+    "khoan": [
+     {
+      "loai": "commission",
+      "don": "SO8991569",
+      "so_tien": 32526,
+      "ma_dong": [
+       "L21493004"
+      ]
+     },
+     {
+      "loai": "fee",
+      "don": "SO8991569",
+      "so_tien": 5955,
+      "ma_dong": [
+       "L52213605"
+      ]
+     },
+     {
+      "loai": "ship",
+      "don": "SO8991569",
+      "so_tien": 22000,
+      "ma_dong": [
+       "L20488006"
+      ]
+     },
+     {
+      "loai": "withhold",
+      "don": "SO8991569",
+      "so_tien": 6255,
+      "ma_dong": [
+       "L22479007"
+      ]
+     },
+     {
+      "loai": "commission",
+      "don": "WEB-7976428",
+      "so_tien": 234390,
+      "ma_dong": [
+       "L76777011"
+      ]
+     },
+     {
+      "loai": "fee",
+      "don": "WEB-7976428",
+      "so_tien": 44775,
+      "ma_dong": [
+       "L95653112"
+      ]
+     },
+     {
+      "loai": "ship",
+      "don": "WEB-7976428",
+      "so_tien": 16500,
+      "ma_dong": [
+       "L18078213"
+      ]
+     },
+     {
+      "loai": "withhold",
+      "don": "WEB-7976428",
+      "so_tien": 45075,
+      "ma_dong": [
+       "L87874314"
+      ]
+     },
+     {
+      "loai": "commission",
+      "don": "DH6472185",
+      "so_tien": 9750,
+      "ma_dong": [
+       "L76364018"
+      ]
+     },
+     {
+      "loai": "fee",
+      "don": "DH6472185",
+      "so_tien": 1725,
+      "ma_dong": [
+       "L46966419"
+      ]
+     },
+     {
+      "loai": "withhold",
+      "don": "DH6472185",
+      "so_tien": 1875,
+      "ma_dong": [
+       "L26025520"
+      ]
+     },
+     {
+      "loai": "commission",
+      "don": "WEB-5093746",
+      "so_tien": 7020,
+      "ma_dong": [
+       "L38044824"
+      ]
+     },
+     {
+      "loai": "fee",
+      "don": "WEB-5093746",
+      "so_tien": 1050,
+      "ma_dong": [
+       "L24879025"
+      ]
+     },
+     {
+      "loai": "commission",
+      "don": "DH5100446",
+      "so_tien": 55458,
+      "ma_dong": [
+       "L53468529"
+      ]
+     },
+     {
+      "loai": "fee",
+      "don": "DH5100446",
+      "so_tien": 10365,
+      "ma_dong": [
+       "L11785530"
+      ]
+     },
+     {
+      "loai": "withhold",
+      "don": "DH5100446",
+      "so_tien": 10665,
+      "ma_dong": [
+       "L77680031"
+      ]
+     },
+     {
+      "loai": "commission",
+      "don": "DH8661279",
+      "so_tien": 36972,
+      "ma_dong": [
+       "L58654435"
+      ]
+     },
+     {
+      "loai": "fee",
+      "don": "DH8661279",
+      "so_tien": 6810,
+      "ma_dong": [
+       "L75655636"
+      ]
+     },
+     {
+      "loai": "commission",
+      "don": "SO4541804",
+      "so_tien": 27456,
+      "ma_dong": [
+       "L69237239"
+      ]
+     },
+     {
+      "loai": "fee",
+      "don": "SO4541804",
+      "so_tien": 5280,
+      "ma_dong": [
+       "L32100040"
+      ]
+     },
+     {
+      "loai": "ship",
+      "don": "SO4541804",
+      "so_tien": 16500,
+      "ma_dong": [
+       "L12670041"
+      ]
+     },
+     {
+      "loai": "commission",
+      "don": "SO4357064",
+      "so_tien": 114894,
+      "ma_dong": [
+       "L50058844"
+      ]
+     },
+     {
+      "loai": "fee",
+      "don": "SO4357064",
+      "so_tien": 22095,
+      "ma_dong": [
+       "L15204845"
+      ]
+     },
+     {
+      "loai": "ship",
+      "don": "SO4357064",
+      "so_tien": 22000,
+      "ma_dong": [
+       "L15552546"
+      ]
+     },
+     {
+      "loai": "withhold",
+      "don": "SO4357064",
+      "so_tien": 22095,
+      "ma_dong": [
+       "L92550247"
+      ]
+     },
+     {
+      "loai": "commission",
+      "don": "WEB-9674154",
+      "so_tien": 17004,
+      "ma_dong": [
+       "L11888851"
+      ]
+     },
+     {
+      "loai": "fee",
+      "don": "WEB-9674154",
+      "so_tien": 3120,
+      "ma_dong": [
+       "L70399252"
+      ]
+     },
+     {
+      "loai": "ship",
+      "don": "WEB-9674154",
+      "so_tien": 22000,
+      "ma_dong": [
+       "L16179553"
+      ]
+     },
+     {
+      "loai": "refund",
+      "don": "WEB-9674154",
+      "so_tien": 79000,
+      "ma_dong": [
+       "L31426654",
+       "CH77628556"
+      ]
+     }
+    ],
+    "dung": false,
+    "hoi": {
+     "ai": "DOI_TAC",
+     "so_tien": 82000,
+     "ve": "khoản trừ chưa có chứng từ"
+    }
+   }
+  }
+ }
+}

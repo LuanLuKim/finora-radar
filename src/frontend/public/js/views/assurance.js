@@ -3,7 +3,7 @@
 'use strict';
 
 const { esc } = Finora.lib.format;
-const TABS = { mei: 'Điều tra khiếu nại', insights: 'Dòng tiền', detect: 'Khoản cần xử lý', prevent: 'Thử thay đổi luật' };
+const TABS = { mei: 'Điều tra khiếu nại', insights: 'Dòng tiền', detect: 'Khoản cần xử lý', prevent: 'Thử thay đổi luật', work: 'Việc kế toán' };
 const BUCKETS = {
   fee: 'Phí hợp lệ', refund: 'Hoàn khách hợp lệ', pending: 'Còn trong hạn',
   outstanding: 'Đối tác còn phải trả', unverified: 'Chưa đủ bằng chứng', received: 'Ngân hàng đã ghi Có',
@@ -205,13 +205,64 @@ function result(r) {
     <p class="va-note">${r.limits.map(esc).join(' ')} Mã phiên ${esc(r.run_id)}.</p></section>`;
 }
 
+function accounting() {
+  const board = model.board;
+  if (!board) return '<p role="status">Đang tải việc kế toán…</p>';
+  const labels = { wait: 'Chưa đến hạn', missing_source: 'Thiếu nguồn', investigate: 'Cần xác minh',
+    review: 'Chờ duyệt', review_change: 'Kiểm tra thay đổi', reassess: 'Đã mở lại', verify_outcome: 'Xác minh kết quả',
+    quarantine: 'Cách ly', matched: 'Đã khớp' };
+  const rows = [...board.pending.map(p => ({ key:p.key, job:p, packet:p })),
+    ...board.cases.map(c => ({ key:c.publication?.key || {business_id:c.case.external_case_id},
+      caseId:c.result ? c.case_id : null, packet:c.publication || {}, job:c.work, recipient:c.work.recipient }))];
+  return `<h3>Việc kế toán (${rows.length})</h3>
+    <button class="va-button" data-va="tab:work">Tải lại</button>
+    ${board.can_run ? '<button class="va-button" data-va="early">Đối soát sớm</button>' : ''}
+    <ul class="va-list">${rows.map(({key,job,packet,recipient,caseId}) => `<li><details${caseId && model.dossier?.case_id === caseId ? ' open' : ''}>
+      <summary>${esc(key.business_id)} · ${esc(labels[job.action] || job.action)} · ${job.open_vnd == null ? 'Chưa có' : vnd(job.open_vnd)}</summary>
+      <p>Kỳ ${esc(key.origin_period || 'chưa có')} · Bản ${esc(String(packet.revision ?? 'chưa có'))} · Phụ trách ${esc(recipient || 'nhóm kế toán')}</p>
+      <p>Hạn ${day(packet.due_at)} · Xét lại ${day(job.check_at || packet.next_check_at)}</p>
+      ${(job.missing || []).map(s=>esc(s === 'bank_statement' ? 'Sao kê ngân hàng' : RECORDS[s] || s)).join(', ')}
+      ${job.question ? `<p>${esc(typeof job.question === 'string' ? job.question : job.question.text || '')}</p>` : ''}
+      ${(packet.alternatives || []).map(a=>`<p>${a.review_only ? 'Chưa phân bổ' : 'Cần xác minh'} · ${esc(a.row_id || '')} ${a.review_only ? signed(a.delta_vnd) : ''}</p>`).join('')}
+      ${caseId ? `<button class="va-button" data-va="dossier:${esc(caseId)}">Hồ sơ điều tra</button>` : ''}
+      ${caseId && model.dossier?.case_id === caseId ? handoff(model.dossier) : ''}
+    </details></li>`).join('')}</ul>`;
+}
+
+function handoff(file) {
+  const {next,question} = file.plan;
+  return `<section aria-label="Hồ sơ điều tra">
+    ${next ? `<p><strong>Chứng từ cần lấy</strong> · ${esc(next.title)}</p>` : ''}
+    ${question ? `<p><strong>Hỏi ${esc(question.owner)}</strong> · ${esc(question.text)}</p>` : ''}
+    <pre style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(file.text)}</pre>
+  </section>`;
+}
+
+async function refreshWork(early = false) {
+  model.dossier = null;
+  const mine = token, shop = model.shop;
+  model.busy = true; draw();
+  try {
+    if (early) await Finora.api.request(`/api/merchants/${encodeURIComponent(shop)}/reconciliations/run`,
+      {method:'POST',payload:{run:true}});
+    const board = await Finora.api.request(path(shop,'/discrepancies'));
+    if (mine !== token || shop !== model.shop) return;
+    if (board.merchant_id !== shop || board.release_id !== model.data.release_id) return load();
+    model.board = board;
+  } catch (err) {
+    if (mine === token) model.error = message(err);
+  } finally {
+    if (mine === token) { model.busy = false; draw(); }
+  }
+}
+
 function body() {
   if (model.error) return `<div class="va-note va-danger" role="alert">${esc(model.error)} <button type="button" class="va-button" data-va="reload">Tải lại</button></div>`;
   if (!model.data) return '<p class="va-note" role="status">Đang tải báo cáo…</p>';
   const d = model.data;
-  const about = model.tab === 'mei' ? '' : `<p class="va-note">Số liệu chốt ${day(d.cashflow.as_of)}, kỳ ${day(d.cashflow.period_start)} đến ${day(d.cashflow.period_end)}, ${d.cashflow.orders} đơn. ${tag(d.source_mode === 'synthetic' ? 'Dữ liệu mô phỏng' : d.source_mode, 'warn')}</p>`;
-  return `<div class="va-tabs" role="tablist">${Object.entries(TABS).map(([key, label]) => `<button type="button" role="tab" aria-selected="${model.tab === key}" data-va="tab:${key}">${label}</button>`).join('')}</div>
-    ${about}<div role="tabpanel" aria-label="${TABS[model.tab]}">${model.tab === 'mei' ? Finora.views.complaints.html(model.mei, model.busy) : model.tab === 'insights' ? summary(d.cashflow) : model.tab === 'detect' ? incidents(d) : prevent(d)}</div>
+  const about = ['mei','work'].includes(model.tab) ? '' : `<p class="va-note">Số liệu chốt ${day(d.cashflow.as_of)}, kỳ ${day(d.cashflow.period_start)} đến ${day(d.cashflow.period_end)}, ${d.cashflow.orders} đơn. ${tag(d.source_mode === 'synthetic' ? 'Dữ liệu mô phỏng' : d.source_mode, 'warn')}</p>`;
+  return `<div class="va-tabs" role="tablist">${Object.entries(d.work_only ? {work:TABS.work} : TABS).map(([key, label]) => `<button type="button" role="tab" aria-selected="${model.tab === key}" data-va="tab:${key}">${label}</button>`).join('')}</div>
+    ${about}<div role="tabpanel" aria-label="${TABS[model.tab]}">${model.tab === 'work' ? accounting() : model.tab === 'mei' ? Finora.views.complaints.html(model.mei, model.busy) : model.tab === 'insights' ? summary(d.cashflow) : model.tab === 'detect' ? incidents(d) : prevent(d)}</div>
     ${d.runs.length && model.tab !== 'mei' ? `<details class="va-history"><summary>Các lần chạy thử (${d.runs.length})</summary><ul>${d.runs.map(r => `<li><button type="button" class="va-button" data-va="run:${esc(r.run_id)}">${esc(r.run_id)}</button> ${esc((VERDICTS[r.verdict] || [r.verdict])[0])}${r.is_current ? '' : ' (phiên dữ liệu cũ)'}</li>`).join('')}</ul></details>` : ''}`;
 }
 
@@ -254,7 +305,9 @@ async function load() {
     const data = await Finora.api.request(path(shop, '/overview'));
     if (mine !== token || shop !== model.shop) return;
     if (data.merchant_id !== shop) throw new Error('Phản hồi không thuộc cửa hàng đang mở.');
-    model.data = data; model.error = '';
+    model.data = data; model.error = ''; model.busy = false;
+    if (data.work_only) model.tab = 'work';
+    if (model.tab === 'work') return refreshWork();
   } catch (error) {
     if (mine !== token) return;
     model.error = /404/.test(error.message) || error.status === 404 ? 'Finora Radar chưa được bật trên máy chủ.' : message(error);
@@ -272,10 +325,26 @@ function act(action) {
   const [name, ...rest] = action.split(':'), id = rest.join(':');
   if (name === 'reload') { const tab = model.tab; model = fresh(model.shop, tab); draw(); return load(); }
   if (name === 'tab') model.tab = id;
+  if (name === 'tab' && id === 'work') return refreshWork();
+  if (name === 'early' && !model.busy) return refreshWork(true);
   if (name === 'bucket') model.open = model.open === id ? '' : id;
   if (name === 'tab' && id === 'mei' && !model.mei.data && !model.busy) return complaints();
   if (['tab', 'bucket'].includes(name)) return draw();
   if (model.busy) return;
+  if (name === 'dossier') {
+    const board = model.board;
+    if (model.tab !== 'work' || !board?.cases.some(c => c.case_id === id && c.result)) return;
+    model.dossier = null;
+    return ask(`/discrepancies/${encodeURIComponent(id)}/dossier`, undefined, file => {
+      if (board !== model.board || model.tab !== 'work') return;
+      if (file.merchant_id !== model.shop || file.case_id !== id ||
+          file.release_id !== board.release_id || file.version !== board.version) {
+        model.error = 'Hồ sơ đã thay đổi. Hãy tải lại trước khi bàn giao.';
+        return;
+      }
+      model.dossier = file;
+    });
+  }
   if (name === 'mei') return Finora.views.complaints.act(rest[0], rest.slice(1).join(':'), complaintTools());
   if (name === 'plan' || name === 'read') {
     const plan = model.plans[id], seen = plan ? [...plan.read.map(r => r.evidence_id), ...(plan.next ? [plan.next.evidence_id] : [])] : [];

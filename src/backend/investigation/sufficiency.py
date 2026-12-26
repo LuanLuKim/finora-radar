@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from datetime import date, datetime
 
+from backend.common.fee_terms import instant, replaced_ids
 from .evidence_graph import Graph, Index, Row
 
 PSP, RECEIVED, AMOUNT, READY = CLAIMS = ('PSP_RECORDED', 'MERCHANT_RECEIVED', 'AMOUNT_CORRECT', 'READY_TO_RESOLVE')
@@ -21,7 +22,7 @@ NEXT = {
     'REFUND_LINE': 'Hỏi đối tác vì sao khoản hoàn chưa có trong lô', 'OPEN_OBLIGATION': 'Xử lý khoản còn mở của đơn',
     'CONFLICT': 'Nhờ người có thẩm quyền chọn nguồn đúng', PSP: 'Xác minh đối tác đã ghi nhận chuyển',
     RECEIVED: 'Xác minh ngân hàng đã nhận tiền', AMOUNT: 'Xác minh số tiền theo hợp đồng'}
-_OTHER_FEES = ('commission_bps', 'payment_fee_bps', 'withholding_bps')
+_OTHER_FEES = ('commission_bps', 'payment_fee_bps', 'withholding_bps', 'tiers', 'volume_tiers')
 
 
 def _day(value) -> str | None:
@@ -109,12 +110,32 @@ def _received(read: _Reader, psp: dict) -> dict:
                 hint=bool(support or facts['batches']) and 'CREDIT_NOT_REVERSED' not in missing)
 
 
-def _contract(read: _Reader, payment: Row) -> tuple[list[Row], set]:
+def _processing_fee(amount, bps, fixed, minimum, maximum):
+    """Independent H6 arithmetic. None means the supplied terms cannot be checked."""
+    if any(type(v) is not int or v < 0 for v in (amount, bps, fixed)):
+        return None
+    low = 0 if minimum is None else minimum
+    if type(low) is not int or low < 0 or (maximum is not None and (type(maximum) is not int or maximum < low)):
+        return None
+    whole, fraction = divmod(amount * bps, 10000)
+    rounded = max(low, whole + int(fraction >= 5000))
+    return (rounded if maximum is None else min(maximum, rounded)) + fixed
+
+
+def _contract(read: _Reader, payment: Row):
     day = _day(payment.fields.get('completed_at'))
-    rows = [c for c in read.find('contracts', 'method_code', payment.fields.get('method_code'))
-            if c.fields.get('provider_code') == payment.fields.get('provider_code') and day
-            and _day(c.fields['effective_from']) <= day and (not c.fields.get('effective_to') or day <= _day(c.fields['effective_to']))]
-    return rows, {(c.fields['percent_bps'], c.fields.get('fixed_fee_vnd') or 0) for c in rows}
+    known = [c for c in read.find('contracts', 'method_code', payment.fields.get('method_code'))
+             if c.fields.get('provider_code') == payment.fields.get('provider_code')
+             and (not c.fields.get('received_at') or instant(c.fields['received_at']) <= instant(read.index.as_of))]
+    rows = [c for c in known if day and _day(c.fields['effective_from']) <= day
+            and (not c.fields.get('effective_to') or day <= _day(c.fields['effective_to']))]
+    links = {c.key: (c.fields.get('rail_code'), c.fields.get('received_at'), c.fields.get('supersedes'))
+             for c in known}
+    try:
+        replaced = replaced_ids(links, {c.key for c in rows})
+    except ValueError:
+        return rows, True
+    return [c for c in rows if c.key not in replaced], False
 
 
 def _amount(read: _Reader, received: dict, order: Row | None) -> dict:
@@ -125,20 +146,25 @@ def _amount(read: _Reader, received: dict, order: Row | None) -> dict:
         missing.add(RECEIVED)
     of = lambda kind, txn=None: [r for r in facts['own'] if r.fields['line_type'] == kind and (txn is None or r.fields['provider_txn_id'] == txn)]
     for payment in facts['paid']:
-        rows, terms = _contract(read, payment)
+        rows, invalid = _contract(read, payment)
         policy |= {r.key for r in rows}
-        if len(terms) > 1:
+        if invalid or len(rows) > 1:
             conflict, against = True, against + rows
-        elif not terms:
+        elif not rows:
             missing.add('CONTRACT_TERM')
         elif any(r.fields.get(name) for r in rows for name in _OTHER_FEES):
             missing.add('FEE_TERM_SUPPORTED')
         else:
+            term = rows[0].fields
+            expected = _processing_fee(payment.fields['amount_vnd'], term.get('percent_bps'),
+                                       term.get('fixed_fee_vnd', 0), term.get('min_vnd'), term.get('max_vnd'))
+            if expected is None:
+                missing.add('FEE_TERM_SUPPORTED')
+                continue
             support += rows
-            (bps, fixed), = terms
             lines = of('payment_fee', payment.fields['provider_txn_id'])
             charged = -sum(r.fields['amount_vnd'] for r in lines)
-            if of('sale', payment.fields['provider_txn_id']) and charged != (payment.fields['amount_vnd'] * bps + 5000) // 10000 + fixed:
+            if of('sale', payment.fields['provider_txn_id']) and charged != expected:
                 conflict, against = True, against + rows + lines
     refunds = {r.fields.get('provider_refund_id') or r.key: r for r in read.find('refunds', 'order_id', read.order)
                if r.fields.get('status') == 'completed'}

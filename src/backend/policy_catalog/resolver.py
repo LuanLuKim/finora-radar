@@ -7,6 +7,7 @@ from datetime import date, datetime
 from backend.contracts import CaseRef
 from backend.data_integration.models import NormalizedDataSnapshot, Record
 
+from backend.common.money import FEE_ASSUMPTION
 from . import ContractTerm, PolicySnapshot
 from .amendments import apply_amendments
 from .paths import penalty_decision, resolution_path
@@ -73,6 +74,10 @@ def _term_source(term: ContractTerm, record: Record) -> dict:
 
 def _fee(term: ContractTerm, order: OrderEvidence, grouped: bool) -> str:
     fees = [f'Phí xử lý {_rate(term.percent_bps)} trên số khách trả' if term.percent_bps else '']
+    if term.min_vnd is not None:
+        fees.append(f'mức tối thiểu {_money(term.min_vnd)}')
+    if term.max_vnd is not None:
+        fees.append(f'mức tối đa {_money(term.max_vnd)}')
     if term.fixed_fee_vnd:
         fees.append(f'phí cố định {_money(term.fixed_fee_vnd)}')
     if term.payment_fee_bps:
@@ -83,6 +88,8 @@ def _fee(term: ContractTerm, order: OrderEvidence, grouped: bool) -> str:
         fees.append(f'khấu trừ mô phỏng {_rate(term.withholding_bps)} trên giá trị hàng sau giảm giá của shop')
     description = ', '.join(fee for fee in fees if fee) or 'Biểu phí không ghi khoản thu nào'
     answer = description[0].upper() + description[1:] + '.'
+    if term.min_vnd is not None or term.max_vnd is not None:
+        answer += ' ' + FEE_ASSUMPTION
     if grouped:
         return answer
     if term.method_code == 'COD' and order.net is not None and order.processing_fee is not None:

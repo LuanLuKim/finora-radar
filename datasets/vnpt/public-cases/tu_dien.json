@@ -1,0 +1,65 @@
+{
+ "cot": {
+  "cong": {
+   "ma_dong": "Mã dòng",
+   "ma_don": "Mã đơn",
+   "loai": "Loại giao dịch",
+   "so_tien": "Số tiền",
+   "trang_thai": "Trạng thái",
+   "thoi_gian": "Thời gian",
+   "ma_tham_chieu": "Mã tham chiếu",
+   "ghi_chu": "Diễn giải"
+  },
+  "san": {
+   "ma_dong": "line_id",
+   "ma_don": "order_sn",
+   "loai": "transaction_type",
+   "so_tien": "amount",
+   "trang_thai": "status",
+   "thoi_gian": "created_time",
+   "ma_tham_chieu": "reference_no",
+   "ghi_chu": "remark"
+  },
+  "vanchuyen": {
+   "ma_dong": "Mã đối soát",
+   "ma_don": "Mã đơn KH",
+   "loai": "Khoản mục",
+   "so_tien": "Thành tiền (VND)",
+   "trang_thai": "Tình trạng",
+   "thoi_gian": "Ngày giờ",
+   "ma_tham_chieu": "Mã vận đơn",
+   "ghi_chu": "Ghi chú"
+  }
+ },
+ "loai": {
+  "Thanh toán": "sale",
+  "Phí xử lý": "fee",
+  "Hoàn tiền": "refund",
+  "Điều chỉnh": "adjust",
+  "Tạm giữ": "held",
+  "Tranh chấp thẻ": "chargeback",
+  "sale": "sale",
+  "platform_subsidy": "subsidy",
+  "payment_fee": "fee",
+  "commission": "commission",
+  "shipping_fee": "ship",
+  "withholding": "withhold",
+  "refund": "refund",
+  "adjustment": "adjust",
+  "penalty": "penalty",
+  "escrow_hold": "held",
+  "pending_release": "notdue",
+  "Tiền thu hộ": "sale",
+  "Phí thu hộ": "fee",
+  "Cước giao hàng": "ship",
+  "COD chưa nộp": "cod",
+  "Hoàn cước": "refund",
+  "Bù trừ khác": "adjust"
+ },
+ "trang_thai": {
+  "Thành công": "ok",
+  "Đang xử lý": "cho",
+  "Đã hủy": "huy",
+  "Từ chối": "tuchoi"
+ }
+}

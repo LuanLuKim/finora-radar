@@ -14,12 +14,13 @@ from backend.financial_intelligence.context import EvaluationContext
 from backend.financial_intelligence.model import FinancialStateRelease
 from backend.governance import agreements, evidence
 from backend.governance.output_guard import guard_version
-from backend.shared_state.zones import ZoneStore
+from backend.shared_state.zones import InMemoryZoneStore, ZoneStore
 
 from backend.policy_engine import service as policy_engine
 from backend.policy_engine.projections import investigation_view, investigation_playbook as _playbook
 from . import double_charge
 from .agent import EVIDENCE_PROFILE, investigate
+from .case_file import WORDING
 from .grounds import GROUNDS_VERSION
 from .missing_rows import MISSING_VERSION
 from .near_codes import NEAR_VERSION
@@ -30,7 +31,7 @@ from .surplus import SURPLUS_VERSION
 from .timing import TIMING_VERSION
 from .simulation import TRIAL_VERSION
 from .tools import MAX_TOOL_CALLS, InvestigationTools, KnowledgeReads, snapshot_pii
-from .ways import WAYS_VERSION
+from .ways import WAYS_VERSION, plans_for_case, with_rest
 
 
 REPORT_KIND = 'InvestigationReport'
@@ -88,9 +89,46 @@ def _knowledge_version(store: ZoneStore, merchant_id: str) -> str:
                                                for item in entries)])
 
 
+TRIED_WITHOUT = 3        # reviewed or not, how many cases a lesson is hidden on before its worth is taken as known
+
+
+def _present(store: ZoneStore, scope: CaseScope, ctx, release, as_of: AsOf, report) -> tuple[list[str], list[dict]]:
+    """Confirmed lessons whose sign is written on the money or the orders in question, and the lessons left when they are hidden."""
+    from backend.knowledge.api import case_subject, current_knowledge
+    from backend.knowledge.signs import speaks_to
+    mid = scope.case.merchant_id
+    bound = case_subject(ctx, release, scope.case.case_key)
+    items = [item for item in current_knowledge(store, mid, bound, as_of, MAX_LESSONS) if item['tier'] == 'verified'] if bound else []
+    refs = {ref for group in report.trace.get('proposed_links', ()) for link in group['links'] for ref in (link['source'], link['order'])} or {
+        source for plan in (*plans_for_case(scope), *with_rest(scope)) for source, _ in plan} | {f'sales_orders:{row.order_id}' for row in scope.orders}
+    texts = [str(text) for ref in refs if (row := scope.records.get(ref)) for name in WORDING.get(row.collection, ()) if (text := row.fields.get(name))]
+    here = [item for item in items if speaks_to(item['statement'], texts)]
+    return sorted(f"{item['item_id']}@{item['version']}" for item in here), [item for item in items if item not in here]
+
+
+def _without(store: ZoneStore, ctx, release, case_key: str, llm, as_of: AsOf, mode, present: list[str], others: list[dict]) -> dict | None:
+    """The same case with one lesson hidden, in a store of its own. Only while the worth of that lesson is still unknown."""
+    from backend.governance.identity import Principal
+    from backend.knowledge import api as knowledge
+    if len(present) != 1:
+        return None
+    mid, (item_id, version) = ctx.merchant_id, present[0].split('@')
+    score = knowledge.lesson_scores(store, mid).get((item_id, int(version)), {})
+    if sum(score.get(name, 0) for name in ('helped', 'harmed', 'none')) >= TRIED_WITHOUT:
+        return None
+    trial, person = InMemoryZoneStore(), Principal('trial', 'trial', {mid: 'accountant'}, explicit=True)
+    for item in others:
+        draft = knowledge.submit_candidate(trial, mid, dict(subject=item['subject'], statement=item['statement'], source_refs=['trial:lesson@1']), 'trial')
+        knowledge.confirm(trial, person, draft.item_id, draft.version, merchant_id=mid)
+    report = run_investigation(trial, ctx, release, case_key, llm, as_of, mode=mode, force=True, try_without=False)
+    if report.source != 'ai':
+        return None
+    return dict(lessons=present, links=sorted([link['source'], link['target']] for group in report.trace.get('proposed_links', ()) for link in group['links']))
+
+
 def run_investigation(store: ZoneStore, ctx: EvaluationContext, release: FinancialStateRelease, case_key: str,
                       llm: LLM | None, as_of: AsOf, *, mode: AiMode | str | None = None,
-                      force: bool = False, use_knowledge: bool = True, use_wording: bool = True) -> InvestigationReport:
+                      force: bool = False, use_knowledge: bool = True, use_wording: bool = True, try_without: bool = True) -> InvestigationReport:
     """Publish one C03 report for a trusted, pinned C02 release."""
     scope = CaseScope(ctx, release, case_key)
     prompt = load_prompt('investigation', 12)
@@ -151,6 +189,11 @@ def run_investigation(store: ZoneStore, ctx: EvaluationContext, release: Financi
         scope.widen()
         if choice := settling(scope, report.trace.get('proposed_links', ())):
             report.trace['settling'] = choice
+    if use_knowledge and use_wording and not ablation and report.source == 'ai':
+        # What the model says it used is not evidence. Code finds the sign, and a second run without the lesson shows what it changed.
+        report.trace['lessons_present'], others = _present(store, scope, ctx, release, as_of, report)
+        if try_without and (hidden := _without(store, ctx, release, case_key, llm, as_of, mode, report.trace['lessons_present'], others)):
+            report.trace['without_lessons'] = hidden
     if scope.double_charge:
         report = double_charge.add_to(report, scope.double_charge)
     if policy['guidance']:

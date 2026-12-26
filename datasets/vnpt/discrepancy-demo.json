@@ -1,0 +1,58 @@
+{
+  "case": {
+    "source_system": "ERP-DEMO",
+    "external_case_id": "CL-2026-12-01",
+    "external_version": 1,
+    "channel": "QR",
+    "currency": "VND",
+    "basis": "gross",
+    "expected_amount": 1000000,
+    "received_amount": 650000,
+    "as_of": "2026-12-20T20:00:00+07:00",
+    "order_ids": [
+      "DEMO-01"
+    ]
+  },
+  "stages": [
+    {
+      "doc_type": "PARTNER_STATEMENT",
+      "doc_key": "bang-ke",
+      "file_name": "bang-ke.csv",
+      "issued_at": "2026-12-20T21:00:00+07:00",
+      "data": "TcOjIMSRxqFuLE3DoyBkw7JuZyxMb+G6oWkga2hv4bqjbixT4buRIHRp4buBbixUcuG6oW5nIHRow6FpLFRo4budaSDEkWnhu4NtCkRFTU8tMDEsRjEscGF5bWVudF9mZWUsLTIwMDAwMCxIb8OgbiB04bqldCwyMDI2LTEyLTIwVDIwOjAwOjAwKzA3OjAwCkRFTU8tMDEsUjEscmVmdW5kLC0xMDAwMDAsSG/DoG4gdOG6pXQsMjAyNi0xMi0yMFQyMDowMDowMCswNzowMAo="
+    },
+    {
+      "doc_type": "PARTNER_STATEMENT",
+      "doc_key": "bang-ke",
+      "file_name": "bang-ke.csv",
+      "issued_at": "2026-12-21T21:00:00+07:00",
+      "data": "TcOjIMSRxqFuLE3DoyBkw7JuZyxMb+G6oWkga2hv4bqjbixT4buRIHRp4buBbixUcuG6oW5nIHRow6FpLFRo4budaSDEkWnhu4NtCkRFTU8tMDEsRjEscGF5bWVudF9mZWUsLTIwMDAwMCxIb8OgbiB04bqldCwyMDI2LTEyLTIwVDIwOjAwOjAwKzA3OjAwCkRFTU8tMDEsUjEscmVmdW5kLC0xMDAwMDAsSOG7p3ksMjAyNi0xMi0yMFQyMDowMDowMCswNzowMAo="
+    },
+    {
+      "doc_type": "PARTNER_STATEMENT",
+      "doc_key": "bang-ke",
+      "file_name": "bang-ke.csv",
+      "issued_at": "2026-12-21T21:00:00+07:00",
+      "data": "TcOjIMSRxqFuLE3DoyBkw7JuZyxMb+G6oWkga2hv4bqjbixT4buRIHRp4buBbixUcuG6oW5nIHRow6FpLFRo4budaSDEkWnhu4NtCkRFTU8tMDEsRjEscGF5bWVudF9mZWUsLTIwMDAwMCxIb8OgbiB04bqldCwyMDI2LTEyLTIwVDIwOjAwOjAwKzA3OjAwCkRFTU8tMDEsUjEscmVmdW5kLC0xMDAwMDAsSOG7p3ksMjAyNi0xMi0yMFQyMDowMDowMCswNzowMAo="
+    },
+    {
+      "doc_type": "BANK",
+      "doc_key": "ngan-hang",
+      "file_name": "ngan-hang.csv",
+      "issued_at": "2026-12-22T21:00:00+07:00",
+      "data": "TcOjIMSRxqFuLE3DoyBkw7JuZyxMb+G6oWkga2hv4bqjbixT4buRIHRp4buBbixUcuG6oW5nIHRow6FpLFRo4budaSDEkWnhu4NtCkRFTU8tMDEsQTEsYWRqdXN0bWVudCwtMTUwMDAwLEhvw6BuIHThuqV0LDIwMjYtMTItMjBUMjA6MDA6MDArMDc6MDAK"
+    }
+  ],
+  "decision": {
+    "decision": "approve",
+    "version_no": 3,
+    "note": "Đã kiểm tra chứng từ."
+  },
+  "reopen": {
+    "doc_type": "BANK",
+    "doc_key": "ngan-hang",
+    "file_name": "ngan-hang.csv",
+    "issued_at": "2026-12-23T21:00:00+07:00",
+    "data": "TcOjIMSRxqFuLE3DoyBkw7JuZyxMb+G6oWkga2hv4bqjbixT4buRIHRp4buBbixUcuG6oW5nIHRow6FpLFRo4budaSDEkWnhu4NtCg=="
+  }
+}

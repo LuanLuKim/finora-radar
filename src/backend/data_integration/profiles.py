@@ -48,7 +48,12 @@ class CollectionSpec:
 
     @property
     def column_names(self) -> tuple[str, ...]:
-        return tuple(f.name for f in self.fields)
+        """Default export header. Reference extensions appear only when supplied."""
+        return self.export_columns(())
+
+    def export_columns(self, rows) -> tuple[str, ...]:
+        return tuple(f.name for f in self.fields if self.role != 'reference' or not f.optional
+                     or any(f.name in row for row in rows))
 
 
 @dataclass(frozen=True)
@@ -172,7 +177,8 @@ BTC_COLLECTIONS: tuple[CollectionSpec, ...] = (
         F("provider_code", required=True), F("method_code", required=True), F("effective_from", DATE, required=True),
         F("effective_to", DATE), F("percent_bps", BPS), F("fixed_fee_vnd", VND), F("commission_bps", BPS),
         F("payment_fee_bps", BPS), F("withholding_bps", BPS), F("sla_business_days", INT), F("cutoff_hour", HOUR),
-        F("notes"),
+        F("notes"), F("min_vnd", VND, optional=True), F("max_vnd", VND, optional=True),
+        F("received_at", INSTANT, optional=True), F("supersedes", optional=True),
     ), role="reference", ingestion_mode=FR, time_semantics="reference"),
     CollectionSpec("sla_policies", "reference/sla_policies.csv", ("provider_code", "method_code"), (
         F("provider_code", required=True), F("method_code", required=True), F("sla_business_days", INT),

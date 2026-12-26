@@ -7,7 +7,7 @@ collection over the relevant window; positive evidence only needs usable rows.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, datetime
 
 from backend.data_integration.models import CoverageStatus, NormalizedDataSnapshot
@@ -66,6 +66,11 @@ class EvaluationContext:
     verification_inputs: tuple = ()
     outcome_evidence_inputs: tuple = ()
     governance_decisions: tuple = ()
+
+    def __post_init__(self):
+        # Replacing the context's time also re-pins term visibility for historical replay.
+        if any(t.received_at is not None for t in self.policy.contracts):
+            object.__setattr__(self, 'policy', replace(self.policy, known_at=self.as_of))
 
     @property
     def merchant_id(self) -> str:

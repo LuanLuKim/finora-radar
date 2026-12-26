@@ -124,6 +124,9 @@ def normalize_table(table: RawTable, profile: SourceProfile, batch: NormalizedBa
         tokens: list[str] = []
         error = None
         for fs in spec.fields:
+            # Absent extensions must not change the identity of an old reference package.
+            if spec.role == "reference" and fs.optional and fs.name not in raw:
+                continue
             rv = raw.get(fs.name, "")
             if fs.trim and rv != rv.strip():
                 transforms.append(f"TRIM:{fs.name}")

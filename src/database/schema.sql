@@ -74,7 +74,7 @@ CREATE TABLE IF NOT EXISTS accounts (
 CREATE TABLE IF NOT EXISTS account_merchants (
     account_id TEXT NOT NULL,
     merchant_id TEXT NOT NULL,
-    access TEXT NOT NULL CHECK (access IN ('owner', 'manager', 'accountant')),
+    access TEXT NOT NULL CHECK (access IN ('owner', 'manager', 'accountant', 'importer')),
     position INTEGER NOT NULL,
     PRIMARY KEY (account_id, merchant_id)
 );

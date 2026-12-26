@@ -8,6 +8,7 @@ dependencies = ["openpyxl>=3.1,<4", "pypdf>=5,<8", "defusedxml>=0.7,<1", "rapidf
 
 [project.optional-dependencies]
 test = ["pytest>=8", "PyYAML>=6"]
+ml = ["scikit-learn>=1.5,<2"]
 security = ["cryptography>=50"]
 ocr = [
     "pypdfium2==5.12.1",

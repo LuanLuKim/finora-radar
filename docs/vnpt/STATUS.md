@@ -1,6 +1,6 @@
 # Trạng thái
 
-Phát triển từ Finora `8ef0d00`. Bản này đạt 435 test Python và 36 test giao diện (25/12/2026).
+Kiểm ngày 26/12/2026 trên bản tích hợp đạt 740 bài VNPT Python và 38 bài giao diện VNPT. Có 3 cảnh báo fork và 2 bài thiếu OCR, đã kiểm riêng cả hai với mô hình tiếng Việt. Bộ cũ có 89 lỗi đã biết, không có lỗi mới. Bản xuất loại các bài cần dữ liệu ngoài gói. Xem [luồng đối soát và các giới hạn](SETTLEMENTS.md).
 
 | Mốc | Phần đã có | Còn thiếu |
 |---|---|---|

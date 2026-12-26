@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from datetime import date, timedelta
 
-from backend.common.money import bps_fee
+from backend.common.money import bps_fee, processing_fee
 from backend.data_integration.models import Record
 from backend.policy_catalog import ContractTerm, PolicySnapshot
 
@@ -20,7 +20,8 @@ from .model import ExpectedFacts
 def expected_components(order: Record, c: ContractTerm, paid: int) -> dict[str, int]:
     """Expected settlement components, signed from the merchant's view."""
     sb = order.get("seller_basis_vnd") or 0
-    processing = bps_fee(paid, c.percent_bps) + c.fixed_fee_vnd + bps_fee(paid, c.payment_fee_bps)
+    processing = processing_fee(paid, c.percent_bps, c.fixed_fee_vnd, c.min_vnd, c.max_vnd)
+    processing += bps_fee(paid, c.payment_fee_bps)
     return {
         "sale": sb + (order.get("shipping_customer_vnd") or 0),
         "platform_subsidy": order.get("discount_platform_vnd") or 0,

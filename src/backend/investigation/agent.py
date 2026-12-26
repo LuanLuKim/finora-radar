@@ -17,7 +17,7 @@ from .case_file import TEXT_FIELD, legend
 from .double_charge import brief
 from .grounds import without_coincidences
 from .fallback import fallback_report
-from .recheck import hypotheses, signs, singled_out
+from .recheck import hypotheses, rest_hypotheses, signs, singled_out
 from .simulation import compact
 from .timing import HOW_TO_READ, timing
 from .tools import RECORD_FIELDS, InvestigationTools
@@ -77,6 +77,8 @@ def investigate(tools: InvestigationTools, prompt: Prompt, report_id: str, key: 
         initial['bill_and_money_times'] = dict(how_to_read=HOW_TO_READ, credits=clock)
     if mode != 'off' and wording and (ways := hypotheses(scope)):
         initial['hypotheses_reconciled'] = ways
+    if mode != 'off' and wording and (spare := rest_hypotheses(scope)):
+        initial['credits_that_bring_more'] = spare
     if mode != 'off' and scope.double_charge:
         initial['charged_twice_checked_by_code'] = brief(scope.double_charge)
     if mode != 'off':
@@ -141,6 +143,8 @@ def investigate(tools: InvestigationTools, prompt: Prompt, report_id: str, key: 
             facts['shop_conventions_confirmed_by_accountant'] = lessons
         if wording and (plans := plans_for_case(scope)):
             facts['every_way_the_money_fits'] = [dict(links=[f'{source} -> {target}' for source, target in sorted(plan)], **signs(scope, plan)) for plan in plans[:12]]
+        if wording and (spare := rest_hypotheses(scope)):
+            facts['credits_that_bring_more'] = spare
         if wording and (clock := timing(scope)):
             facts['minutes_from_bill_to_money'] = clock
         if scope.double_charge:

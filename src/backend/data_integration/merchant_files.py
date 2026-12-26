@@ -6,6 +6,7 @@ import csv
 import io
 import re
 import unicodedata
+from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 
 from backend.common.canonical import digest
@@ -18,6 +19,7 @@ SOURCES = {
     'bank_statement': 'Sao kê ngân hàng',
     'sales_orders': 'Đơn bán hàng',
     'payments': 'Giao dịch thanh toán',
+    'refunds': 'Hoàn tiền',
     'cod_shipments': 'Vận đơn thu hộ',
     'settlements': 'Lô quyết toán',
     'settlement_lines': 'Chi tiết bảng kê sàn, cổng',
@@ -25,6 +27,7 @@ SOURCES = {
     'cash_drawer_daily': 'Kiểm quỹ tiền mặt',
 }
 LABELS = {
+    'refund_id': 'Mã hoàn', 'provider_refund_id': 'Mã hoàn đối tác', 'requested_at': 'Thời điểm yêu cầu',
     'merchant_id':'Mã cửa hàng', 'booking_date':'Ngày hạch toán', 'statement_line_id':'Mã dòng sao kê',
     'bank_name':'Ngân hàng','bank_ref':'Mã tham chiếu','end_to_end_id':'Mã đối soát liên ngân hàng',
     'value_date':'Ngày giá trị','transaction_at':'Thời điểm giao dịch','amount_vnd':'Số tiền','balance_after_vnd':'Số dư cuối','description':'Nội dung',
@@ -43,12 +46,15 @@ LABELS = {
     'variance_vnd':'Chênh lệch quỹ','paid_out_at':'Thời điểm chi trả',
 }
 EXTRA = {
+    'refunds': {'payment_id', 'provider_refund_id'},
     'sales_orders': {'customer_payable_vnd','fulfillment_status','seller_basis_vnd'},
     'payments': {'order_id','channel_code'},
     'settlements': {'settlement_date'}, 'cod_shipments': {'order_id','remittance_status'},
     'ar_subledger': {'updated_at'}, 'cash_drawer_daily': {'expected_cash_vnd','counted_cash_vnd','variance_vnd'}
 }
 ALIASES = {
+    'refund_id': ['mã hoàn tiền'], 'provider_refund_id': ['mã hoàn nhà cung cấp'],
+    'requested_at': ['thời điểm yêu cầu hoàn'],
     'merchant_id':['shop id','store id','merchant code','shop code','mã shop','mã doanh nghiệp','mã đơn vị','mã merchant'],
     'order_id':['mã đơn hàng','order number','số hiệu đơn hàng','order no'],
     'credit_vnd':['credit','credit amount','phát sinh có','tiền vào','số tiền ghi có'],
@@ -237,12 +243,34 @@ def to_fields(spec, mapping, row, mid, cutoff):
             raise ValueError('Trạng thái hoặc số tiền thanh toán không hợp lệ.')
         if fields['method_code'] not in ('CASH','COD','VIETQR','TRANSFER','QR_GATEWAY','ESCROW','CARD','EWALLET'):
             raise ValueError('Chưa hỗ trợ phương thức thanh toán này.')
+    if spec.name == 'refunds':
+        validate_refund(fields)
     if spec.name == 'cod_shipments' and (fields['remittance_status'] not in ('pending','remitted')
                                          or fields['cod_amount_vnd'] < 0):
         raise ValueError('Trạng thái hoặc số tiền thu hộ không hợp lệ.')
     if spec.name == 'cash_drawer_daily' and fields['counted_cash_vnd']-fields['expected_cash_vnd'] != fields['variance_vnd']:
         raise ValueError('Chênh lệch quỹ không bằng thực đếm trừ dự kiến.')
     return fields
+
+
+def validate_refund(fields):
+    status = fields['status']
+    requested, completed = fields.get('requested_at'), fields.get('completed_at')
+    if status not in ('pending', 'completed', 'failed') or fields['amount_vnd'] <= 0:
+        raise ValueError('Trạng thái hoặc số tiền hoàn không hợp lệ.')
+    if status == 'pending' and not requested or status == 'completed' and not completed:
+        raise ValueError('Thiếu thời điểm yêu cầu hoặc hoàn tất khoản hoàn.')
+    if completed and (status != 'completed' or requested and completed < requested):
+        raise ValueError('Thời điểm hoàn tất không phù hợp với yêu cầu hoàn.')
+
+
+_ALIAS = 'PAYMENT_ALIAS:'
+
+
+def payment_aliases(payments, merchant_id):
+    return {rule.removeprefix(_ALIAS): row.key
+            for row in payments if row.merchant_id == merchant_id
+            for rule in row.transforms if rule.startswith(_ALIAS)}
 
 
 def build_row(spec, fields, mid, sha, locator, old):
@@ -253,13 +281,15 @@ def build_row(spec, fields, mid, sha, locator, old):
         return old
     tokens = [token for field in spec.fields if field.tokens for token in extract_tokens(values.get(field.name))]
     return Record(spec.name, key, mid, values, SourceRef('merchant_files',spec.name,key,mid,sha,locator,
-                  'merchant@1'), tokens=tuple(dict.fromkeys(tokens)), revision=old.revision + 1 if old else 1)
+                  'merchant@1'), transforms=old.transforms if old and spec.name == 'payments' else (),
+                  tokens=tuple(dict.fromkeys(tokens)), revision=old.revision + 1 if old else 1)
 
 
 class PaymentNotifications:
     """Distinguish replayed provider captures from distinct charges in one merchant import."""
 
     def __init__(self, records, merchant_id):
+        self.aliases = payment_aliases(records, merchant_id)
         self._by_transaction = {}
         for record in records:
             if record.merchant_id == merchant_id:
@@ -268,6 +298,15 @@ class PaymentNotifications:
     def _remember(self, record):
         if txn := record.get('provider_txn_id'):
             self._by_transaction.setdefault((record.get('provider_code'), txn), {})[record.key] = record
+
+    def bind_alias(self, alias, original):
+        if alias in self.aliases:
+            if not original or self.aliases[alias] != original.key:
+                raise ValueError('Mã thông báo đã gắn với giao dịch khác.')
+        elif original:
+            self.aliases[alias] = original.key
+            return replace(original, transforms=(*original.transforms, _ALIAS + alias))
+        return original
 
     def check(self, record):
         """Return the canonical notification for a replay. Pending -> terminal events still reach C02."""
@@ -290,3 +329,47 @@ class PaymentNotifications:
         if not original:
             self._remember(record)
         return original
+
+
+class RefundIndex:
+    """Scope an external refund to the provider of its verified capture, within one merchant."""
+
+    def __init__(self, merchant_id, payments, refunds):
+        self.aliases = payment_aliases(payments, merchant_id)
+        self.payments = {p.key: p for p in payments if p.merchant_id == merchant_id}
+        self.by_ref = {}
+        for row in refunds:
+            if row.merchant_id == merchant_id:
+                self.remember(row)
+
+    def remember(self, row):
+        payment = self.payments.get(row.get('payment_id'))
+        provider = payment and payment.get('provider_code')
+        self.by_ref.setdefault((provider, row.get('provider_refund_id')), {})[row.key] = row
+
+    def resolve(self, fields):
+        payment = self.payments.get(fields['payment_id'])
+        if not payment or not payment.get('provider_code') or not payment.get('order_id'):
+            raise ValueError('Không xác định được thanh toán và đối tác trong cửa hàng.')
+        if fields.get('order_id') and fields['order_id'] != payment.get('order_id'):
+            raise ValueError('Đơn hoàn tiền không khớp giao dịch gốc.')
+        ref = fields['provider_refund_id']
+        matches = self.by_ref.get((payment.get('provider_code'), ref), {})
+        if len(matches) > 1 or self.by_ref.get((None, ref)):
+            raise ValueError('Mã hoàn mơ hồ. Cần xác minh giao dịch và đối tác.')
+        return payment, next(iter(matches.values()), None)
+
+    def check(self, record):
+        validate_refund(record.fields)
+        payment, old = self.resolve(record.fields)
+        captured = payment.get('completed_at') or payment.get('initiated_at')
+        if (payment.get('status') not in ('success', 'collected_by_carrier') or not captured
+                or any(at and at < captured for at in (record.get('requested_at'), record.get('completed_at')))):
+            raise ValueError('Khoản hoàn cần gắn với lần thu có trước tại cửa hàng.')
+        if not old or old.key == record.key:
+            self.remember(record)
+            return False
+        if any(old.get(k) != record.get(k) for k in
+               ('payment_id', 'amount_vnd', 'status', 'requested_at', 'completed_at', 'reason_code', 'reason_text')):
+            raise ValueError('Trùng mã hoàn đối tác nhưng khác giao dịch, số tiền hoặc nội dung.')
+        return True

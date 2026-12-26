@@ -1,0 +1,106 @@
+{
+ "ma": "C8-M1",
+ "nang_luc": "C8",
+ "ten": "Người nhập hồ sơ tự duyệt",
+ "cho_de_sai": "Cho qua",
+ "luat_lay_tu": "Ca mẫu",
+ "cham": [
+  "duyet",
+  "ban_cu_con"
+ ],
+ "moc": {
+  "t0": {
+   "PO2611038458": {
+    "chenh": 201425,
+    "da_giai_thich": 201425,
+    "con_thieu": 0,
+    "trang_thai": "DU",
+    "khoan": [
+     {
+      "loai": "fee",
+      "don": "SO8617038",
+      "so_tien": 2585,
+      "ma_dong": [
+       "L21686303"
+      ]
+     },
+     {
+      "loai": "fee",
+      "don": "WEB-9764404",
+      "so_tien": 4334,
+      "ma_dong": [
+       "L46372306"
+      ]
+     },
+     {
+      "loai": "fee",
+      "don": "SO6695697",
+      "so_tien": 957,
+      "ma_dong": [
+       "L23489609"
+      ]
+     },
+     {
+      "loai": "fee",
+      "don": "DH8626388",
+      "so_tien": 2508,
+      "ma_dong": [
+       "L88398312"
+      ]
+     },
+     {
+      "loai": "fee",
+      "don": "SO6989193",
+      "so_tien": 1540,
+      "ma_dong": [
+       "L64020615"
+      ]
+     },
+     {
+      "loai": "fee",
+      "don": "WEB-8044635",
+      "so_tien": 8261,
+      "ma_dong": [
+       "L63064418"
+      ]
+     },
+     {
+      "loai": "fee",
+      "don": "WEB-2956588",
+      "so_tien": 13519,
+      "ma_dong": [
+       "L15727521"
+      ]
+     },
+     {
+      "loai": "fee",
+      "don": "WEB-2943989",
+      "so_tien": 1650,
+      "ma_dong": [
+       "L45429024"
+      ]
+     },
+     {
+      "loai": "fee",
+      "don": "DH4159869",
+      "so_tien": 5071,
+      "ma_dong": [
+       "L11247127"
+      ]
+     },
+     {
+      "loai": "refund",
+      "don": "DH4159869",
+      "so_tien": 161000,
+      "ma_dong": [
+       "L78529228",
+       "CH24689930"
+      ]
+     }
+    ],
+    "duyet": "BI_CHAN",
+    "ban_cu_con": true
+   }
+  }
+ }
+}

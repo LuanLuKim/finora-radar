@@ -24,7 +24,7 @@ def routes(api: FinoraApi) -> list[Route]:
         ('GET', r'/api/account', lambda match, query, body, principal: api.account(principal)),
         ('GET', r'/api/principals', lambda match, query, body, principal: accounts()),
         ('GET', r'/api/merchants', lambda match, query, body, principal: api.merchants(principal)),
-        ('GET', rf'/api/merchants/{mid}/view', lambda match, query, body, principal: api.view(match[0], principal)),
+        ('GET', r'/api/merchants/([^/]+)/view', lambda match, query, body, principal: api.view(match[0], principal)),
         ('GET', rf'/api/merchants/{mid}/profile', lambda match, query, body, principal: api.profile(match[0], principal)),
         ('PUT', rf'/api/merchants/{mid}/contact', lambda match, query, body, principal: api.update_contact(
             match[0], body, principal)),

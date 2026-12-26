@@ -16,7 +16,9 @@ _CHARGE = dict(txn_id=_TXN, account=('Tài khoản', ('account', 'số tài kho�
                at=('Thời điểm', ('at', 'thời gian', 'thời gian giao dịch'), True), status=('Trạng thái', ('status',), True))
 _BILL = ('Mã hóa đơn', ('invoice_id', 'hóa đơn'), True)
 COLUMNS = {
-    'LEDGER': _CHARGE, 'BANK': _CHARGE, 'REVERSALS': dict(txn_id=_TXN, amount_vnd=_AMOUNT, status=(*_CHARGE['status'][:2], False)),
+    'LEDGER': _CHARGE, 'BANK': _CHARGE,
+    'REVERSALS': dict(txn_id=_TXN, amount_vnd=_AMOUNT, status=(*_CHARGE['status'][:2], False),
+                      refund_id=('Mã hoàn tiền', ('refund_id', 'mã hoàn'), False)),
     'ALLOCATION': dict(txn_id=_TXN, invoice_id=_BILL, period=('Kỳ', ('period', 'kỳ đối soát'), True)),
     'INVOICES': dict(txn_id=_TXN, invoice_id=_BILL, obligation_id=('Mã nghĩa vụ', ('obligation_id', 'nghĩa vụ'), False)),
 }
@@ -101,6 +103,8 @@ def read(source: str, data: str, sheet: str | None = None) -> list[dict]:
             value, (label, _, needed) = row[place] if place < len(row) else '', COLUMNS[source][field]
             if not value and needed:
                 raise ValueError(f'Dòng {number}: thiếu "{label}".')
+            if field == 'refund_id' and len(value) > 120:
+                raise ValueError(f'Dòng {number}: mã hoàn tiền quá dài.')
             try:
                 fields[field] = READ[field](value) if field in READ else value[:120]
             except ValueError as exc:

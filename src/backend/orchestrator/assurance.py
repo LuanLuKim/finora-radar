@@ -143,12 +143,15 @@ def evidence_rows(ctx, release) -> list[evidence_graph.Row]:
             source = row.get(origin) if origin else None
             out.append(evidence_graph.Row(mid, name, row.key, {k: row.get(k) for k in wanted}, f'{name}:{source or row.key}',
                                           seen.astimezone(zone).isoformat() if seen else None))
-    for term in ctx.policy.contracts:
+    for term in ctx.policy.visible_contracts():
         out.append(evidence_graph.Row(mid, 'contracts', term.contract_id, dict(
             method_code=term.method_code, provider_code=term.provider_code, percent_bps=term.percent_bps,
             fixed_fee_vnd=term.fixed_fee_vnd, effective_from=term.effective_from.isoformat(),
+            min_vnd=term.min_vnd, max_vnd=term.max_vnd, rail_code=term.rail_code, supersedes=term.supersedes,
+            received_at=term.received_at,
             effective_to=term.effective_to.isoformat() if term.effective_to else None, commission_bps=term.commission_bps,
-            payment_fee_bps=term.payment_fee_bps, withholding_bps=term.withholding_bps), f'contracts:{term.contract_id}'))
+            payment_fee_bps=term.payment_fee_bps, withholding_bps=term.withholding_bps), f'contracts:{term.contract_id}',
+            datetime.fromisoformat(term.received_at).astimezone(zone).isoformat() if term.received_at else None))
     residual = build_residual(release, [o.order_id for o in release.orders])
     still_open = {(o['obligation_id'], oid) for o in residual['obligations'] for oid in o['order_ids']}
     still_open |= {(b['code'], oid) for b in residual['batch_reviews'] for oid in b['order_ids']}
@@ -202,7 +205,10 @@ def scenario(state: dict, partner_id: str, rail: str, start: date, *, percent_bp
     """The report's own orders under changed terms. Orders without a capture or a known fee are left out and counted."""
     ctx, release, flow = state['ctx'], state['release'], state['flow']
     running = [scenarios.Terms(t.contract_id, t.provider_code, t.method_code, t.effective_from, t.effective_to, t.percent_bps,
-                               t.sla_business_days, t.cutoff_hour, t.fixed_fee_vnd) for t in ctx.policy.contracts
+                               t.sla_business_days, t.cutoff_hour, t.fixed_fee_vnd, t.min_vnd, t.max_vnd,
+                               contract_id=t.contract_id, rail_code=t.rail_code, received_at=t.received_at,
+                               supersedes=t.supersedes)
+               for t in ctx.policy.visible_contracts()
                if not (t.commission_bps or t.payment_fee_bps or t.withholding_bps)]
     paid = {}
     for row in _fields(ctx, 'payments'):

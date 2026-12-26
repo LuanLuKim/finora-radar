@@ -1,0 +1,90 @@
+{
+ "ma": "C3-M1",
+ "nang_luc": "C3",
+ "ten": "Một đơn bị thu phí cao hơn hợp đồng",
+ "cho_de_sai": "Thấy có dòng phí là coi như đúng",
+ "luat_lay_tu": "Ca mẫu",
+ "cham": [
+  "phi_lech"
+ ],
+ "moc": {
+  "t0": {
+   "PO2611034059": {
+    "chenh": 276455,
+    "da_giai_thich": 276455,
+    "con_thieu": 0,
+    "trang_thai": "DU",
+    "khoan": [
+     {
+      "loai": "fee",
+      "don": "SO5334881",
+      "so_tien": 429,
+      "ma_dong": [
+       "L82344403"
+      ]
+     },
+     {
+      "loai": "fee",
+      "don": "WEB-6181893",
+      "so_tien": 1166,
+      "ma_dong": [
+       "L86677506"
+      ]
+     },
+     {
+      "loai": "fee",
+      "don": "SO6035765",
+      "so_tien": 1155,
+      "ma_dong": [
+       "L33704109"
+      ]
+     },
+     {
+      "loai": "fee",
+      "don": "DH7150849",
+      "so_tien": 1870,
+      "ma_dong": [
+       "L14725212"
+      ]
+     },
+     {
+      "loai": "fee",
+      "don": "DH8171151",
+      "so_tien": 5302,
+      "ma_dong": [
+       "L65915415"
+      ]
+     },
+     {
+      "loai": "fee",
+      "don": "WEB-7820096",
+      "so_tien": 7733,
+      "ma_dong": [
+       "L34453818"
+      ]
+     },
+     {
+      "loai": "refund",
+      "don": "WEB-7820096",
+      "so_tien": 246000,
+      "ma_dong": [
+       "L20422019",
+       "CH30525921"
+      ]
+     },
+     {
+      "loai": "fee",
+      "don": "WEB-7019130",
+      "so_tien": 12800,
+      "ma_dong": [
+       "L46051528"
+      ]
+     }
+    ],
+    "phi_lech": {
+     "WEB-7019130": 4000
+    }
+   }
+  }
+ }
+}

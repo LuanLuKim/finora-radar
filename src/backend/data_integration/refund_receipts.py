@@ -11,6 +11,7 @@ from datetime import datetime, timedelta, timezone
 
 from backend.common.canonical import sha256_hex
 
+from .merchant_files import RefundIndex
 from .models import NormalizedDataSnapshot, Record, SourceArtifact, SourceRef
 from .snapshot import seal
 
@@ -101,7 +102,7 @@ def _parse(text: str, merchant_id: str) -> list[dict]:
 
 
 def _revision(row: dict, old: Record | None, payment: Record | None, cutoff: datetime,
-              artifact: SourceArtifact, mid: str) -> Record | None:
+              artifact: SourceArtifact, mid: str, key: str) -> Record | None:
     at = datetime.fromisoformat(row['occurred_at'])
     status, rid = row['status'], row['refund_id']
     if payment is None or payment.get('order_id') != row['order_id']:
@@ -111,7 +112,7 @@ def _revision(row: dict, old: Record | None, payment: Record | None, cutoff: dat
     if captured is None or at < captured or at > cutoff:
         raise ValueError('Thời điểm phải từ lúc thu tiền đến hết mốc đối soát hiện tại.')
     if old:
-        if (old.get('payment_id') != row['payment_id'] or old.get('order_id') != row['order_id']
+        if (old.get('payment_id') != row['payment_id'] or old.get('order_id') not in (None, row['order_id'])
                 or old.get('amount_vnd') != row['amount_vnd']):
             raise ValueError('Mã hoàn đã có nhưng khác đơn, giao dịch hoặc số tiền.')
         previous = old.get('status')
@@ -124,7 +125,6 @@ def _revision(row: dict, old: Record | None, payment: Record | None, cutoff: dat
             raise ValueError('Chỉ cập nhật yêu cầu đang chờ với kết quả từ thời điểm yêu cầu trở đi.')
         row.update(action='update', message='Cập nhật yêu cầu đang chờ.', replaces=old.ref.artifact_sha256)
 
-    key = old.key if old else rid
     fields = dict(old.fields if old else {}, merchant_id=mid, order_id=row['order_id'],
                   payment_id=row['payment_id'], refund_id=key, provider_refund_id=rid,
                   amount_vnd=row['amount_vnd'], status=status,
@@ -145,29 +145,36 @@ def supplement(snapshot: NormalizedDataSnapshot, text: str, cutoff: datetime, re
     artifact = SourceArtifact(f'receipts/{sha}.csv', sha, hashlib.md5(data, usedforsecurity=False).hexdigest(),
                               len(data), f'RCPT-{sha}', received_at)
     rows = _parse(text, mid)
-    payments = {p.key: p for p in snapshot.records('payments') if p.merchant_id == mid}
     refunds = {r.key: r for r in snapshot.records('refunds') if r.merchant_id == mid}
-    by_ref = {}
-    for item in refunds.values():
-        by_ref.setdefault(item.get('provider_refund_id'), []).append(item)
+    index = RefundIndex(mid, snapshot.records('payments'), refunds.values())
     staged = {}
     for row in rows:
         if row['action'] == 'error':
             continue
         rid = row['refund_id']
         try:
-            if rid in staged:
-                if any(staged[rid][field] != row[field] for field in
+            row['payment_id'] = index.aliases.get(row['payment_id'], row['payment_id'])
+            linked = index.payments.get(row['payment_id'])
+            if not linked or linked.get('order_id') != row['order_id']:
+                row['unlinked'] = True
+            payment, previous = index.resolve(dict(row, provider_refund_id=rid))
+            identity = (payment.get('provider_code'), rid)
+            if identity in staged:
+                if any(staged[identity][field] != row[field] for field in
                        ('payment_id', 'order_id', 'amount_vnd', 'status', 'occurred_at')):
                     raise ValueError('Một mã hoàn có nội dung khác nhau trong cùng tệp.')
                 row.update(action='duplicate', message='Dòng lặp trong cùng tệp. Chỉ tính một lần.')
                 continue
-            staged[rid] = row
-            previous = by_ref.get(rid, ())
-            if len(previous) > 1 or (rid in refunds and refunds[rid] not in previous):
-                raise ValueError('Mã hoàn trùng nhiều bản ghi hoặc trùng mã nội bộ. Cần đối chiếu lại với đối tác.')
-            record = _revision(row, previous[0] if previous else None, payments.get(row['payment_id']),
-                               cutoff, artifact, mid)
+            staged[identity] = row
+            key = previous.key if previous else rid
+            if not previous and key in refunds:
+                if refunds[key].get('provider_refund_id') != rid:
+                    raise ValueError('Mã hoàn trùng mã nội bộ. Cần đối chiếu lại với đối tác.')
+                # Internal IDs must remain unique even when two providers use the same reference.
+                key = 'RF-' + sha256_hex(repr(identity))
+                if key in refunds:
+                    raise ValueError('Mã hoàn trùng mã nội bộ.')
+            record = _revision(row, previous, payment, cutoff, artifact, mid, key)
             if record:
                 refunds[record.key] = record
         except ValueError as exc:

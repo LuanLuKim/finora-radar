@@ -11,7 +11,8 @@ from hashlib import sha256
 from backend.api.pipeline import run_pipeline
 from backend.governance.authz import require
 from backend.investigation import complaint_words
-from backend.orchestrator import assurance, mei, mei_cases, mei_rules
+from backend.orchestrator import assurance, discrepancies, mei, mei_cases, mei_rules
+from backend.shared_state.errors import VersionConflict
 from backend.policy_catalog.reference_rule import KIND, exact_candidate, validate, validate_candidate
 from backend.policy_intake.notice_draft import REQUIRED, parse_notice
 from backend.policy_intake.receipt_draft import FIELDS, parse_receipt
@@ -27,7 +28,7 @@ def routes(api) -> list[Route]:
         return []
     store, later = api.workflow.store, {}
 
-    def secured(handler, permission='investigate', slow=False):
+    def secured(handler, permission='investigate', slow=False, *, ledger=False):
         def handle(match, query, body, principal):
             if not principal:
                 raise PermissionError('principal required')
@@ -36,7 +37,12 @@ def routes(api) -> list[Route]:
                 raise PermissionError('explicit author required')
             try:
                 ctx, release = api.binding(match[0])
-                state = assurance.prepare(ctx, release, api.dataset)
+                if (handler is overview and getattr(api, 'cycle', None) and match[0] in api.cycle.shops
+                        and not (api.dataset.parent/'context/meta.json').exists()):
+                    return dict(merchant_id=match[0],release_id=release.release_id,work_only=True,runs=[])
+                state = dict(ctx=ctx, release=release) if ledger else assurance.prepare(ctx, release, api.dataset)
+                if ledger and getattr(api, 'cycle', None):
+                    state['erp_links'] = api.cycle.links.get(match[0], {})
                 return handler(state, *match[1:], query=query, body=body, principal=principal)
             except KeyError as exc:
                 raise HttpError(404, 'not found') from exc
@@ -224,8 +230,49 @@ def routes(api) -> list[Route]:
     def lesson(state, lesson_id, action, *, query, body, principal):
         return mei.lesson_step(store, state, principal, lesson_id, action, body)
 
+    def discrepancy_read(state, *args, query, body, principal):
+        if args:
+            return discrepancies.case_file(store, state, *args, principal=principal)
+        cycle = getattr(api, 'cycle', None)
+        return dict(discrepancies.overview(store, state, principal),
+                    can_run=bool(cycle and state['ctx'].merchant_id in cycle.shops))
+
+    def discrepancy_dossier(state, case_id, *, query, body, principal):
+        return discrepancies.dossier(store, state, case_id, principal)
+
+    def questions(state, case_id, *, query, body, principal):
+        from backend.orchestrator import discrepancy_text
+        if body.keys() != {'read'} or body['read'] is not True:
+            raise ValueError('Yêu cầu đọc lời nhắn không hợp lệ.')
+        return discrepancy_text.read_new(store,state,case_id,principal=principal)
+
+    def discrepancy_write(operation, permission='propose'):
+        def handle(state, *args, query, body, principal):
+            try:
+                if operation is discrepancies.assign:
+                    state['people'] = {k: api.principal(body.get(k)) for k in ('recipient', 'reviewer')
+                                       if isinstance(body.get(k), str)}
+                return operation(store, state, principal, *args, body)
+            except discrepancies.IndependentReviewerRequired as exc:
+                raise HttpError(400, "invalid input", public=dict(error="independent_reviewer_required",
+                                                                  message=str(exc))) from exc
+            except VersionConflict as exc:
+                raise HttpError(409, 'stale version', public=dict(error='stale_version', message=str(exc))) from exc
+        return secured(said(handle), permission, ledger=True)
+
     base = r'/api/merchants/([^/]+)/assurance'
-    return [('GET', base + '/overview', secured(overview)), ('POST', base + '/read-notice', secured(notice, 'propose', True)),
+    dx = base + '/discrepancies'
+    return [('GET', dx, secured(said(discrepancy_read), ledger=True)), ('GET', dx + '/([^/]+)', secured(said(discrepancy_read), ledger=True)),
+            ('GET', dx + '/([^/]+)/dossier', secured(said(discrepancy_dossier), ledger=True)),
+            ('POST', dx, discrepancy_write(discrepancies.receive)),
+            ('POST', dx + '/([^/]+)/questions', secured(said(questions),'propose',True,ledger=True)),
+            ('POST', dx + '/([^/]+)/assign', discrepancy_write(discrepancies.assign)),
+            ('POST', dx + '/([^/]+)/fee-evidence', discrepancy_write(discrepancies.add_fee_evidence)),
+            ('POST', dx + '/([^/]+)/documents', discrepancy_write(discrepancies.add_document)),
+            ('POST', dx + '/([^/]+)/events', discrepancy_write(discrepancies.add_events)),
+            ('POST', dx + '/([^/]+)/resolve', discrepancy_write(discrepancies.resolve, 'approve_1')),
+            ('POST', dx + '/([^/]+)/decision', discrepancy_write(discrepancies.decide, 'approve_1')),
+            ('GET', base + '/overview', secured(overview)), ('POST', base + '/read-notice', secured(notice, 'propose', True)),
             ('POST', base + '/preview', secured(preview, 'propose', True)), ('POST', base + '/cases', secured(create, 'propose')),
             ('GET', base + '/cases/([^/]+)', secured(case)), ('GET', base + '/runs/([^/]+)', secured(run)),
             ('GET', base + '/incidents/([^/]+)/plan', secured(plan, slow=True)),

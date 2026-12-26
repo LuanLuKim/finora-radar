@@ -1,5 +1,9 @@
 # Chạy demo Finora
 
+**AI-Powered Multi-Channel Revenue Investigation**
+
+Mục tiêu là tìm nguyên nhân lệch doanh thu, thu thập bằng chứng từ nhiều kênh và bàn giao cho kế toán. Đối soát giúp chọn khoản cần điều tra. Chỉ kết luận khi có dòng chứng từ xác nhận.
+
 Dữ liệu tự sinh. Cần Python 3.12, Node 24.
 
 **Cài một lần** (thêm OCR tiếng Việt mã nguồn mở):
@@ -59,12 +63,23 @@ nhận tăng từ 470 lên 476 triệu. Thao tác này đổi dữ liệu thử,
 |---|---|
 | Làm lại từ đầu | `FINORA_DB_PATH=var/ten-moi.sqlite` |
 | Đổi cổng web | `FINORA_WEB_PORT=9000` |
-| Tắt AI | `FINORA_AI_MODE=off` |
+| Giữ AI tắt như mặc định | `FINORA_AI_MODE=off` |
 | Không dùng OCR | `FINORA_VNPT_OCR=fixture` |
 
 Dùng mô hình VNPT AI: đặt `AGENT_PROVIDER=vnpt` và các biến `VNPT_LLM_*` trong `.env.example`. Chưa thử với dịch vụ thật.
 
-AI đọc `AGENT_API_URL`, `AGENT_API_KEY`, `AGENT_MODEL` trong `.env`. Không có AI thì web vẫn chạy đủ, trừ phần gợi ý.
+Khi chủ động đặt `FINORA_AI_MODE=live`, AI đọc `AGENT_API_URL`, `AGENT_API_KEY`, `AGENT_MODEL` trong `.env`. Không có AI thì web vẫn chạy đủ, trừ phần gợi ý.
 
-**Chạy test:** `PYTHONPATH=src .venv/bin/python -m pytest -q` và `node --test tests/frontend/vnpt-*.test.mjs`. **Đo OCR:** `python -B -m scripts.vnpt.ocr_bench`. **So cách ghép:** `python -B -m scripts.vnpt.compare`. **Các phép đo khác:** [EXPERIMENTS.md](EXPERIMENTS.md).
+Chạy bộ kiểm tra của bản xuất từ thư mục gốc. Dùng dữ liệu giả lập và tắt AI.
+
+```bash
+export PYTHONPATH=src FINORA_AI_MODE=off FINORA_MONITOR_SECONDS=0
+.venv/bin/python -B -m pytest -q
+.venv/bin/python -B -m pytest -q tests/backend/api/tests_vnpt_c_{public,bridge,channels,measure}.py tests/backend/api/tests_vnpt_replay_gate.py
+node --test tests/frontend/vnpt-*.test.mjs
+```
+
+ **Đo OCR:** `python -B -m scripts.vnpt.ocr_bench`. **So cách ghép:** `python -B -m scripts.vnpt.compare`. **Các phép đo khác:** [EXPERIMENTS.md](EXPERIMENTS.md).
 Chưa chạy thử trên Windows.
+
+Xem [đối soát, việc kế toán và cách tắt lịch](SETTLEMENTS.md).

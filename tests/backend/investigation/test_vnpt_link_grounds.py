@@ -20,7 +20,7 @@ def propose(monkeypatch, orders, credits, pairs, quote=True, others=0):
     rows += [row('bank_statement', f'B{i}', amount_vnd=amount, counterparty=sender, description=text, booking_date=date(2026, 12, 10)) for i, (amount, sender, text) in enumerate(credits, 1)]
     scope = SimpleNamespace(records={f'{r.collection}:{r.key}': r for r in rows}, orders=[SimpleNamespace(order_id='O1')], people=People(),
                             is_free_credit=lambda key: True, can_pay=lambda credit, payment: True, partner_of=lambda r: None,
-                            part=lambda r: r.get('amount_vnd'), items_of=lambda key: [])
+                            part=lambda r: r.get('amount_vnd') if r.collection == 'payments' else None, items_of=lambda key: [])
     monkeypatch.setattr(links, 'timing', lambda scope: {})
     monkeypatch.setattr(links, 'before_bill', lambda *_: False)
     monkeypatch.setattr(links, 'reconcile_all', lambda *_: dict(status='closes', others_close=others, others_left=0))
@@ -95,3 +95,23 @@ def test_a_code_one_slip_away_is_a_hint_for_exactly_these_orders(monkeypatch, te
 def test_a_slip_that_spells_another_order_points_nowhere(monkeypatch):
     group = propose(monkeypatch, [*TWO, (90 * K, 'CHI')], [(500 * K, 'BINH', 'CK DH1001 DH1003')], BOTH)
     assert 'near_code' not in group['clues']
+
+
+@pytest.mark.parametrize('meant, kept', [('O1', True), ('O2', False), (None, False)])
+def test_a_rival_of_the_same_amount_is_read_beside_the_proposed_order(meant, kept):
+    """The reader sees both orders and is not told which one was proposed."""
+    text = 'ck hang Sen'
+    records = {'bank_statement:B1': dict(source_text=text), 'sales_orders:O1': dict(items=['1 x Ao dai']), 'sales_orders:O2': dict(items=['1 x Non la'])}
+    tools = SimpleNamespace(allowed_records=records, shop_memory=lambda: ([dict(statement='"Sen" la ao dai')], 0), sensitive=set(), scope=SimpleNamespace(case=SimpleNamespace(merchant_id='M')))
+    seen = []
+
+    class Picks(Reader):
+        def complete(self, agent, messages, tools, *, timeout):
+            seen.append(json.loads(messages[1]['content']))
+            goods = {'O1': '1 x Ao dai', 'O2': '1 x Non la'}.get(meant)
+            name = next((name for name, order in seen[-1]['don'].items() if goods in order['items']), '')
+            return dict(content=json.dumps(dict(don=name, trich='Sen' if name else '')))
+    group = dict(links=[dict(source='bank_statement:B1', target='payments:P1', order='sales_orders:O1')], clues=[], after_fee=False, support=[], checks=dict(rivals=['sales_orders:O2']))
+    report = InvestigationReport('R', 'C', 'M', 'REL', [], 'verified', 'alternative_suspected', dict(accountant='x', owner='x'), [], [], [], None, None, [], [], [], [], 'ai', 'thu', 'v', None, dict(proposed_links=[group]))
+    result = without_coincidences(report, tools, Picks(None))
+    assert bool(result.trace['proposed_links']) is kept and len(seen[0]['don']) == 2

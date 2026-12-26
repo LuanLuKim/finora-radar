@@ -79,7 +79,8 @@ def slice_snapshot(snapshot: NormalizedDataSnapshot, cutoff: datetime) -> Normal
     references = dict(snapshot.reference_inputs)
     if "merchant_provider_contracts" in references:
         references["merchant_provider_contracts"] = tuple(
-            row for row in references["merchant_provider_contracts"] if _visible(row.get("effective_from"), cutoff))
+            row for row in references["merchant_provider_contracts"] if _visible(row.get("effective_from"), cutoff)
+            and (row.get("received_at") is None or _visible(row.get("received_at"), cutoff)))
     coverage = {name: _coverage(row, cutoff.date(), len(collections.get(name, ())))
                 for name, row in snapshot.coverage.items()}
     return seal(replace(snapshot, source_cutoff=min(snapshot.source_cutoff, cutoff.date()),

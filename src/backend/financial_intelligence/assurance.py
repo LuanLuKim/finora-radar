@@ -84,13 +84,15 @@ def build_residual(release: FinancialStateRelease, order_ids: Collection[str]) -
                 is_settled=bool(orders) and not (rows or unknown or batch))
 
 
-def _refund(order_id: str, refunds: Iterable[Mapping], as_of) -> int:
+def _refund(order_id: str, refunds: Iterable[Mapping], as_of) -> int | None:
     """Count one provider refund once, however many documents repeat it."""
     seen = {}
     for row in refunds:
         if row.get('order_id') == order_id and row.get('status') == 'completed' and row.get('completed_at') \
                 and row['completed_at'] <= as_of:
-            seen[row.get('provider_refund_id') or row['refund_id']] = row['amount_vnd']
+            key = row.get('provider_refund_id') or row['refund_id']
+            if seen.setdefault(key, row['amount_vnd']) != row['amount_vnd']:
+                return None
     return sum(seen.values())
 
 
@@ -127,10 +129,13 @@ def build_cashflow(release: FinancialStateRelease, *, order_ids: Collection[str]
         refund = _refund(oid, refunds, as_of) if as_of is not None else 0
         gross += sale
         put('fee', fee, oid, 'CONTRACT_FEE', base + [f'merchant_provider_contracts:{facts.contract_id}'])
-        if refund:
-            put('refund', refund, oid, 'COMPLETED_REFUND',
+        if refund is None or refund:
+            reason = 'REFUND_CONFLICT' if refund is None else 'COMPLETED_REFUND'
+            if refund is None:
+                reasons.add(reason)
+            put('refund', refund, oid, reason,
                 base + [f"refunds:{r['refund_id']}" for r in refunds if r.get('order_id') == oid])
-        net = sale - fee - refund
+        net = None if refund is None else sale - fee - refund
         own = [findings[key] for key in order.finding_keys if key in findings]
         over = sum(i.amount_vnd for i in release.impact_items
                    if i.order_id == oid and i.dimension is Dim.EXCESS)
@@ -144,7 +149,7 @@ def build_cashflow(release: FinancialStateRelease, *, order_ids: Collection[str]
         received -= over
         if received:
             put('received', received, oid, 'BANK_CREDIT_ALLOCATED', base)
-        left, seen = net - received, set()
+        left, seen = None if net is None else net - received, set()
         for finding in own:
             for ref in finding.obligation_ids:
                 item = obligations.get(ref)

@@ -221,6 +221,29 @@ def _ids(rows: Iterable[Row]) -> list[str]:
     return sorted({r.id for r in rows})
 
 
+def refunds_of(rows: list[Row], charge_vnd: int) -> tuple[int, list[Row]]:
+    """One charge. A repeated amount needs distinct refund identifiers to prove separate payments."""
+    by_id, by_amount = defaultdict(list), defaultdict(list)
+    for row in rows:
+        by_amount[row.fields['amount_vnd']].append(row)
+        if ref := row.fields.get('refund_id'):
+            by_id[ref].append(row)
+    suspect = set()
+    for group in by_id.values():
+        if len({r.fields['amount_vnd'] for r in group}) > 1:
+            suspect.update(_ids(group))
+    total = 0
+    for amount, group in by_amount.items():
+        refs = {r.fields.get('refund_id') for r in group}
+        if len(group) > 1 and not all(refs):
+            suspect.update(_ids(group))
+        elif not any(r.id in suspect for r in group):
+            total += amount * len(refs)
+    if total > charge_vnd:
+        return 0, rows
+    return total, [r for r in rows if r.id in suspect]
+
+
 def judge(complaint: Complaint, seen: list[dict], *, cross_check: bool = False) -> dict:
     """What the usable evidence proves so far. An unusable source is kept in ``missing`` and never counts as a denial."""
     good = {o['source']: o for o in seen if o['status'] == OK}
@@ -268,9 +291,14 @@ def judge(complaint: Complaint, seen: list[dict], *, cross_check: bool = False) 
     reject('NOTICE_REPEATED', charges.values(), f'Có {len(charges)} bút toán hoàn tất, không phải thông báo lặp.')
     if 'REVERSALS' not in good:
         return done(needs='reversal')
-    returned = defaultdict(int)
+    by_txn, returned = defaultdict(list), {}
     for r in good['REVERSALS']['rows']:
-        returned[r.fields['txn_id']] += r.fields['amount_vnd']
+        by_txn[r.fields['txn_id']].append(r)
+    for txn in charges:
+        returned[txn], suspect = refunds_of(by_txn[txn], amount)
+        conflict.extend(suspect)
+    if conflict:
+        return done(needs='reversal')
     left = [t for t in sorted(charges) if returned[t] < amount]
     decisive += good['REVERSALS']['rows']
     out.update(returned_vnd=sum(returned.values()), net_vnd=len(charges) * amount - sum(returned.values()))
@@ -414,7 +442,7 @@ def investigate(index: Index, complaint: Complaint, memory: Memory, *, lessons: 
                 cross_check: bool = False, order: tuple[str, ...] | None = None, read_all: bool = False, limit: int | None = None,
                 graph: Graph | None = None, known: Mapping[str, str] | None = None, second_from: int | None = None,
                 doubt_from: float | None = None, says: str | None = None, opened: Mapping[str, str] | None = None,
-                findings: Mapping[str, Mapping] | None = None) -> dict:
+                findings: Mapping[str, Mapping] | None = None, prerequisites_only: bool = False) -> dict:
     """Read, judge and stop. ``known`` names sources already known to be unusable, with their status: not read, not paid for.
 
     ``second_from`` and ``doubt_from`` ask for a second source when the amount or the learned doubt is high. ``says`` is what the
@@ -446,9 +474,24 @@ def investigate(index: Index, complaint: Complaint, memory: Memory, *, lessons: 
                                 says=says if says and says != {'DOUBLE_CHARGE': 'ONE', 'TWO_OBLIGATIONS': 'TWO'}[out['verdict']] else None)
         return judge(complaint, seen, cross_check=True)
 
+    def candidates():
+        choices = rank(complaint, result, seen, memory, lessons, everything=read_all)
+        # A downstream table cannot replace a missing prerequisite. Keep exhaustive,
+        # dispute and letter workflows unchanged. Opt in only for decision triage.
+        if prerequisites_only and not read_all and not findings and result['needs'] in ('charges', 'reversal', 'links'):
+            # Preserve the learned order while the prerequisite can still be read.
+            # Only stop when the remaining reads cannot answer this question.
+            if not any(SOURCES[o['source']].answers == result['needs'] for o in choices):
+                return []
+        return choices
+
     result, letters, used = conclude(), dict(findings or {}), []
     while True:
-        options = rank(complaint, result, seen, memory, lessons, everything=read_all)
+        if result['needs'] == 'reversal' and result['conflicting_ids']:
+            # A letter cannot resolve conflicting amounts on the refund ledger.
+            stop = 'CONFLICT'
+            break
+        options = candidates()
         settled = result['verdict'] is not None or result['needs'] == 'conflict'
         ask = result['needs'] if result['needs'] != 'conflict' else 'links' if result['charged_times'] is not None else 'charges'
         if result['verdict'] is None and ask in letters and (result['needs'] == 'conflict' or not options):
@@ -490,6 +533,8 @@ def investigate(index: Index, complaint: Complaint, memory: Memory, *, lessons: 
     disputed = _against(result, letters)
     if result['verdict'] and (used or disputed):
         result['provisional'] = 'disputed' if disputed else 'letter'
-    left = rank(complaint, result, seen, memory, lessons) if stop in ('WAITING', 'BUDGET_EXHAUSTED') else []
+    left = []
+    if stop in ('WAITING', 'BUDGET_EXHAUSTED'):
+        left = candidates() if prerequisites_only and not read_all else rank(complaint, result, seen, memory, lessons)
     return dict(result=result, steps=steps, second=second, cost=cost, minutes=minutes, stop_reason=stop, next=left[0] if left else None,
                 as_of=index.as_of, **(dict(letters_used=used, disputed=[letters[k] for k in disputed]) if findings else {}))

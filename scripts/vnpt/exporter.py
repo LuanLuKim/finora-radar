@@ -17,7 +17,8 @@ def write_package(target: Path, tables: dict[str, list[dict]]) -> dict:
         path, rows = target / spec.file, tables.get(spec.name, [])
         path.parent.mkdir(parents=True, exist_ok=True)
         with path.open('w', encoding='utf-8-sig', newline='') as stream:
-            writer = csv.DictWriter(stream, spec.column_names, lineterminator='\n', restval='')
+            columns = spec.export_columns(rows)
+            writer = csv.DictWriter(stream, columns, lineterminator='\n', restval='')
             writer.writeheader()
             writer.writerows(rows)
         files[spec.file] = dict(rows=len(rows), md5=hashlib.md5(path.read_bytes(), usedforsecurity=False).hexdigest())

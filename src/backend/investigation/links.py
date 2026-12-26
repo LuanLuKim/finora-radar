@@ -11,6 +11,7 @@ from .case_file import TEXT_FIELD
 from .near_codes import nearly_named
 from .recheck import reconcile_all
 from .timing import before_bill, timing
+from .ways import with_rest
 
 MAX_LINKS = 8
 REFUTED = {
@@ -137,13 +138,15 @@ def checked_links(proposed: list[dict], scope, quotes: dict[str, list[str]]) -> 
         orders = {f"sales_orders:{scope.records[ref].get('order_id')}" for ref in payments}
         paid = sum(scope.records[ref].get('amount_vnd') for ref in sources)
         due = sum(scope.part(scope.records[ref]) for ref in payments)
+        # More than the order costs: allowed for one transfer and one order, when no other set of orders takes the whole amount.
+        left = paid - due if len(group) == 1 and paid > due and frozenset(group) in with_rest(scope) else 0
         support = [dict(ref=ref, quote=quote) for ref in sorted({*sources, *payments, *orders, *(
             ref for ref, row in scope.records.items() if row.collection == 'ops_tickets'
             and f"sales_orders:{row.get('order_id')}" in orders)}) for quote in quotes.get(ref, ())]
         timed = len(group) == 1 and (clock.get(group[0][0]) or {}).get('settled') == group[0][1]
-        reason = ('mixed_group' if min(len(sources), len(payments)) > 1 else 'amounts_differ' if paid != due else 'no_quoted_source' if not support and not timed else
+        reason = ('mixed_group' if min(len(sources), len(payments)) > 1 else 'amounts_differ' if paid - left != due else 'no_quoted_source' if not support and not timed else
                   'case_not_covered' if not own & {ref.split(':', 1)[1] for ref in orders} else None)
-        trial = None if reason else reconcile_all(scope, group)
+        trial = None if reason else reconcile_all(scope, group, left)
         if trial and trial['status'] == 'fails':
             reason = 'does_not_reconcile'
         if reason:
@@ -154,6 +157,7 @@ def checked_links(proposed: list[dict], scope, quotes: dict[str, list[str]]) -> 
                    for source, target in group],
             total_vnd=paid, support=support, clues=sorted({*_clues(scope, orders, support), *(('clock',) if timed else ()), *(('near_code',) if nearly_named(scope, frozenset(group)) else ())}), status='needs_accountant',
             checks=dict(_checks(scope, sources, payments), clock=clock.get(group[0][0]) if len(group) == 1 else None, recheck=trial),
+            **(dict(left_vnd=left) if left else {}),
             after_fee=any(scope.partner_of(scope.records[ref]) for ref in payments),
             taken_off_vnd=-sum(min(scope.part(scope.records[ref]), 0) for ref in payments)))
     return accepted, rejected

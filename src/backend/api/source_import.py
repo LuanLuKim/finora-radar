@@ -12,7 +12,7 @@ from datetime import date, datetime, time, timezone
 from backend.common.canonical import canonical_json, sha256_hex
 from backend.data_integration.coverage import record_day
 from backend.data_integration.merchant_files import (
-    BTC_PROFILE, LABELS, SOURCES, VIETNAM, PaymentNotifications, build_row, folded, guess, mapping_key, matches,
+    BTC_PROFILE, LABELS, SOURCES, VIETNAM, PaymentNotifications, RefundIndex, build_row, folded, guess, mapping_key, matches,
     read_table, schema, to_fields)
 from backend.data_integration.models import CoverageStatus, SourceArtifact, Window
 from backend.data_integration.snapshot import seal
@@ -202,6 +202,9 @@ def _effective(record, existing, table, column, ids, correction):
     if existing and record != existing:
         if not correction:
             raise ValueError('Mã đã tồn tại nhưng dữ liệu khác. Kiểm tra nguồn hoặc chọn bản điều chỉnh.')
+        if table == 'refunds' and any(existing.get(k) != record.get(k)
+                                      for k in ('payment_id', 'provider_refund_id')):
+            raise ValueError('Không được đổi giao dịch hoặc mã hoàn đối tác đã ghi nhận.')
         if table in ('payments', 'sales_orders') and any(
             existing.get(k) != record.get(k) for k in ('order_id','channel_code','provider_code','provider_txn_id')
         ):
@@ -211,13 +214,13 @@ def _effective(record, existing, table, column, ids, correction):
     return 'duplicate' if record == existing else 'update' if existing else 'add'
 
 
-def _snapshot(ctx, head, files, cutoff, sha, received):
+def _snapshot(ctx, head, files, cutoff, sha, received, channel=None):
     snap = ctx.snapshot
     mid = snap.merchant_id
     artifact = SourceArtifact(f'imports/{sha}.json', sha, '', 0, f'IMP-{mid}-{sha}', received)
     tables, coverage, mappings = dict(snap.collections), dict(snap.coverage), []
     summary, errors, seen = [], [], {}
-    order = ['sales_orders','payments','cod_shipments','settlements','settlement_lines',
+    order = ['sales_orders','payments','refunds','cod_shipments','settlements','settlement_lines',
              'bank_statement','cash_drawer_daily','ar_subledger']
     for n, item in sorted(enumerate(files, 1), key=lambda pair:order.index(pair[1]['source'])):
         source = item['source']
@@ -227,6 +230,7 @@ def _snapshot(ctx, head, files, cutoff, sha, received):
         mappings.append(dict(key=mapping_key(source,headers), source=source, columns=sorted(mapping.items())))
         by_id = {r.key:r for r in tables.get(source, ())}
         notifications = PaymentNotifications(by_id.values(), mid) if source == 'payments' else None
+        refunds = (RefundIndex(mid, tables.get('payments', ()), by_id.values()) if source == 'refunds' else None)
         replays = []
         def bank_key(r):
             return (r.get('bank_ref'), r.get('amount_vnd'), r.get('booking_date'))
@@ -251,14 +255,24 @@ def _snapshot(ctx, head, files, cutoff, sha, received):
                 else:
                     current = mapping
                 fields = to_fields(spec,current,row,mid,cutoff)
+                if refunds:
+                    fields['payment_id'] = refunds.aliases.get(fields['payment_id'], fields['payment_id'])
                 key = '|'.join(str(fields[k]) for k in spec.key_fields)
                 old = by_id.get(key)
                 record = build_row(spec,fields,mid,sha,f'file:{n}:row:{line}',old)
                 if (source,key) in seen and record.fields != seen[source,key].fields:
                     raise ValueError('Các dòng trùng mã có số liệu khác nhau.')
                 action = _effective(record,old,source,column,ids,item.get('correction') is True)
+                if refunds and refunds.check(record):
+                    seen[source,key] = record
+                    counts['duplicate'] += 1
+                    continue
                 if notifications:
                     original = notifications.check(record)
+                    if action == 'add':
+                        canonical = notifications.bind_alias(key, by_id[original.key] if original else None)
+                        if canonical:
+                            by_id[canonical.key] = canonical
                     if action == 'duplicate' or (original and action == 'add'):
                         seen[source,key] = record
                         counts['duplicate'] += 1
@@ -282,7 +296,7 @@ def _snapshot(ctx, head, files, cutoff, sha, received):
                 counts[action] += 1
             except ValueError as exc:
                 counts['error'] += 1
-                if len(errors) < 60:
+                if channel or len(errors) < 60:
                     errors.append(dict(file=n,line=line,message=str(exc)))
         summary.append(dict(file=n, source=source, counts=dict(counts), changes=changes))
         if replays:
@@ -302,14 +316,28 @@ def _snapshot(ctx, head, files, cutoff, sha, received):
             if cov.status == CoverageStatus.NOT_APPLICABLE and counts['add']:
                 updated = replace(updated, expected=True,status=CoverageStatus.PARTIAL,attested_complete=False,
                                   usable_window=None,reasons=('SUPPLEMENT_ONLY',))
-            if complete and cutoff.date() > cov.usable_window.end:
-                if not rows and any(day > cov.usable_window.end for day in days):
+            through = cutoff.date()
+            if complete and 'complete_through' in item:
+                through = date.fromisoformat(item['complete_through'])
+                if through > cutoff.date() or through < cov.usable_window.end:
+                    raise ValueError('Ngày đủ nguồn nằm ngoài khoảng xác nhận.')
+            if complete and through > cov.usable_window.end:
+                if not rows and any(cov.usable_window.end < day <= through for day in days):
                     raise ValueError('Kỳ này đã có dữ liệu. Hãy nhập bản xuất đầy đủ để xác nhận.')
-                window = Window(cov.usable_window.start,cutoff.date())
+                window = Window(cov.usable_window.start,through)
                 updated = replace(updated,usable_window=window,declared_window=window,attested_complete=True)
-                summary[-1].update(confirmed_from=cov.usable_window.end.isoformat(), confirmed_until=cutoff.date().isoformat())
+                summary[-1].update(confirmed_from=cov.usable_window.end.isoformat(), confirmed_until=through.isoformat())
             coverage[source] = updated
     changed = any(s['counts'].get('add') or s['counts'].get('update') or s.get('confirmed_until') for s in summary)
+    if channel:
+        changed |= cutoff.date()!=ctx.as_of_date
+        for name, expected in channel.coverage.items():
+            actual = coverage[name]
+            new = replace(expected, rows_seen=actual.rows_seen, rows_accepted=actual.rows_accepted,
+                          rows_duplicate=actual.rows_duplicate, observed_min=actual.observed_min,
+                          observed_max=actual.observed_max)
+            changed |= new!=actual
+            coverage[name] = new
     if errors or not changed:
         return None, summary, errors, mappings
     base = head['snapshot_version']
@@ -335,14 +363,19 @@ def _impact(before, after, old_snapshot, new_snapshot):
             for key, row in final.items() if initial.get(key) != row]
 
 
-def publish_files(api,mid,principal,body,apply, *, automatic=False):
+def publish_files(api,mid,principal,body,apply, *, automatic=False, channel=None, checkpoint=None):
     actor = principal.account_id
     files = body['files']
-    if not isinstance(files,list) or not 1<=len(files)<=12 or any(
+    if not isinstance(files,list) or not (0 if channel else 1)<=len(files)<=12 or any(
             not isinstance(f,dict) or f.get('source') not in SOURCES for f in files):
         raise ValueError('Chọn từ 1 đến 12 tệp nguồn.')
     cut = date.fromisoformat(body['cutoff'])
-    bundle = canonical_json(dict(merchant_id=mid,files=files,cutoff=cut))
+    details = dict(merchant_id=mid,files=files,cutoff=cut)
+    if channel:
+        from .channel_import import commit
+        details.update(channel=channel.channel_id, simulated=True, fetched_at=channel.fetched_at,
+                       state_version=channel.version, versions=channel.state['versions'][channel.channel_id])
+    bundle = canonical_json(details)
     sha = sha256_hex(bundle)
     with api._lock:
         ctx,release = api.binding(mid)
@@ -352,7 +385,7 @@ def publish_files(api,mid,principal,body,apply, *, automatic=False):
         if automatic and body['release_id'] != release.release_id:
             raise VersionConflict('stale preview')
         saved = api.db.get_artifact(mid,'Z1','source_bundle',sha)
-        if saved and (not apply or (saved['payload']['actor']==actor and
+        if not channel and saved and (not apply or (saved['payload']['actor']==actor and
                                      saved['payload']['preview_id']==body.get('preview_id') and body.get('confirm') is True)):
             pending = False
             if apply and saved['payload']['release_id'] == release.release_id:
@@ -366,12 +399,19 @@ def publish_files(api,mid,principal,body,apply, *, automatic=False):
         raise ValueError('Ngày chốt không được lùi hoặc vượt ngày hiện tại.')
     cutoff = ctx.as_of if cut == ctx.as_of_date else datetime.combine(cut,time(23,59,59),VIETNAM)
     now = datetime.now(timezone.utc)
-    snap, summary, errors, mappings = _snapshot(ctx,head,files,cutoff,sha,now)
+    if not channel and any(f.get('complete') for f in files):
+        from backend.data_integration.channels.state import load
+        registered = load(api.db,mid)[1].get('required',{})
+        if any(f.get('complete') and any(f['source'] in sources for sources in registered.values()) for f in files):
+            raise ValueError('Kênh đang quản lý độ phủ. Tệp thiếu xác nhận tài khoản chỉ được nhập bổ sung.')
+    snap, summary, errors, mappings = _snapshot(ctx,head,files,cutoff,sha,now,channel)
     response = dict(merchant_id=mid,release_id=release.release_id,applied=False,can_apply=False,
                     duplicate=not errors and snap is None,summary=summary,errors=errors,changes=[])
     if automatic and apply and not snap:
         raise VersionConflict('no applicable preview')
     if not snap:
+        if channel and not errors:
+            commit(api,mid,actor,head,channel,None,checkpoint)
         return response
     if automatic and (errors or len(summary) != 1 or not summary[0]['counts'].get('add')
                       or set(summary[0]['counts']) - {'add', 'duplicate'}):
@@ -393,8 +433,8 @@ def publish_files(api,mid,principal,body,apply, *, automatic=False):
                                 (not cov.usable_window or cov.usable_window.end < cut or not cov.attested_complete)])
     if not apply:
         return response
-    if (not automatic and body.get('confirm') is not True) or not isinstance(body.get('preview_id'),str) or not hmac.compare_digest(
-            body['preview_id'].encode(),token.encode()):
+    if not channel and ((not automatic and body.get('confirm') is not True) or not isinstance(body.get('preview_id'),str) or not hmac.compare_digest(
+            body['preview_id'].encode(),token.encode())):
         raise VersionConflict('preview mismatch')
     receipt = dict(merchant_id=mid,actor=actor,receipt_id=artifact.receipt_id,sha256=sha,bundle=bundle,
                    mappings=mappings,received_at=now.isoformat(),preview_id=token,base_release_id=release.release_id,
@@ -409,7 +449,11 @@ def publish_files(api,mid,principal,body,apply, *, automatic=False):
         if api.binding(mid)[1].release_id != release.release_id:
             raise VersionConflict('stale preview')
         try:
-            api.db.publish(mid, publication_body(result, head, receipt))
+            if channel:
+                receipt.update(channel_import=True)
+                commit(api,mid,actor,head,channel,publication_body(result,head,receipt),checkpoint)
+            else:
+                api.db.publish(mid, publication_body(result, head, receipt))
         except (VersionConflict,DatabaseUnavailable):
             api._releases.pop(mid,None)
             api._index.clear()

@@ -1,0 +1,42 @@
+[
+ {
+  "tep": "ho_so.json",
+  "loai_chung_tu": "HO_SO",
+  "ma_chung_tu": "HS-PO2611031925-1",
+  "phat_hanh": "2026-11-06T05:00:00+07:00",
+  "nhan_luc": "2026-11-06T09:00:00+07:00",
+  "nguoi_nap": "nap.minh"
+ },
+ {
+  "tep": "don_hang.csv",
+  "loai_chung_tu": "DON_HANG",
+  "ma_chung_tu": "DH-PO2611031925",
+  "phat_hanh": "2026-11-04T09:00:00+07:00",
+  "nhan_luc": "2026-11-06T09:00:00+07:00",
+  "nguoi_nap": "nap.minh"
+ },
+ {
+  "tep": "sao_ke.csv",
+  "loai_chung_tu": "SAO_KE",
+  "ma_chung_tu": "SK-PO2611031925-0",
+  "phat_hanh": "2026-11-06T05:00:00+07:00",
+  "nhan_luc": "2026-11-06T09:00:00+07:00",
+  "nguoi_nap": "nap.minh"
+ },
+ {
+  "tep": "so_hoan_cua_hang.csv",
+  "loai_chung_tu": "SO_HOAN",
+  "ma_chung_tu": "SHCH-PO2611031925",
+  "phat_hanh": "2026-11-05T21:00:00+07:00",
+  "nhan_luc": "2026-11-06T09:00:00+07:00",
+  "nguoi_nap": "nap.minh"
+ },
+ {
+  "tep": "bang_ke.csv",
+  "loai_chung_tu": "BANG_KE_DOI_TAC",
+  "ma_chung_tu": "BK-PO2611031925",
+  "phat_hanh": "2026-11-05T21:00:00+07:00",
+  "nhan_luc": "2026-11-06T09:00:00+07:00",
+  "nguoi_nap": "nap.minh"
+ }
+]

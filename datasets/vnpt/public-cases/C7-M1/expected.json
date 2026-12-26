@@ -1,0 +1,213 @@
+{
+ "ma": "C7-M1",
+ "nang_luc": "C7",
+ "ten": "Đối tác trả bù một phần",
+ "cho_de_sai": "Đóng hồ sơ sớm",
+ "luat_lay_tu": "Ca mẫu",
+ "cham": [
+  "khoan",
+  "hoi"
+ ],
+ "moc": {
+  "t0": {
+   "PO2611033051": {
+    "chenh": 389891,
+    "da_giai_thich": 89891,
+    "con_thieu": 300000,
+    "trang_thai": "CON_THIEU",
+    "khoan": [
+     {
+      "loai": "fee",
+      "don": "DH4379172",
+      "so_tien": 440,
+      "ma_dong": [
+       "L63282903"
+      ]
+     },
+     {
+      "loai": "fee",
+      "don": "SO6021668",
+      "so_tien": 8459,
+      "ma_dong": [
+       "L33635506"
+      ]
+     },
+     {
+      "loai": "fee",
+      "don": "DH2734504",
+      "so_tien": 1177,
+      "ma_dong": [
+       "L96968809"
+      ]
+     },
+     {
+      "loai": "fee",
+      "don": "WEB-4688007",
+      "so_tien": 8591,
+      "ma_dong": [
+       "L59579012"
+      ]
+     },
+     {
+      "loai": "fee",
+      "don": "SO4681400",
+      "so_tien": 682,
+      "ma_dong": [
+       "L19082415"
+      ]
+     },
+     {
+      "loai": "fee",
+      "don": "DH1016144",
+      "so_tien": 3685,
+      "ma_dong": [
+       "L24767618"
+      ]
+     },
+     {
+      "loai": "fee",
+      "don": "WEB-4703565",
+      "so_tien": 5863,
+      "ma_dong": [
+       "L50717521"
+      ]
+     },
+     {
+      "loai": "fee",
+      "don": "WEB-6502524",
+      "so_tien": 3223,
+      "ma_dong": [
+       "L95457024"
+      ]
+     },
+     {
+      "loai": "fee",
+      "don": "SO8205284",
+      "so_tien": 1771,
+      "ma_dong": [
+       "L10729327"
+      ]
+     },
+     {
+      "loai": "refund",
+      "don": "SO8205284",
+      "so_tien": 56000,
+      "ma_dong": [
+       "L14803028",
+       "CH81153030"
+      ]
+     }
+    ],
+    "hoi": {
+     "ai": "DOI_TAC",
+     "so_tien": 300000,
+     "ve": "phần trả thiếu"
+    }
+   }
+  },
+  "t1": {
+   "PO2611033051": {
+    "chenh": 389891,
+    "da_giai_thich": 189891,
+    "con_thieu": 200000,
+    "trang_thai": "CON_THIEU",
+    "khoan": [
+     {
+      "loai": "fee",
+      "don": "DH4379172",
+      "so_tien": 440,
+      "ma_dong": [
+       "L63282903"
+      ]
+     },
+     {
+      "loai": "fee",
+      "don": "SO6021668",
+      "so_tien": 8459,
+      "ma_dong": [
+       "L33635506"
+      ]
+     },
+     {
+      "loai": "fee",
+      "don": "DH2734504",
+      "so_tien": 1177,
+      "ma_dong": [
+       "L96968809"
+      ]
+     },
+     {
+      "loai": "fee",
+      "don": "WEB-4688007",
+      "so_tien": 8591,
+      "ma_dong": [
+       "L59579012"
+      ]
+     },
+     {
+      "loai": "fee",
+      "don": "SO4681400",
+      "so_tien": 682,
+      "ma_dong": [
+       "L19082415"
+      ]
+     },
+     {
+      "loai": "fee",
+      "don": "DH1016144",
+      "so_tien": 3685,
+      "ma_dong": [
+       "L24767618"
+      ]
+     },
+     {
+      "loai": "fee",
+      "don": "WEB-4703565",
+      "so_tien": 5863,
+      "ma_dong": [
+       "L50717521"
+      ]
+     },
+     {
+      "loai": "fee",
+      "don": "WEB-6502524",
+      "so_tien": 3223,
+      "ma_dong": [
+       "L95457024"
+      ]
+     },
+     {
+      "loai": "fee",
+      "don": "SO8205284",
+      "so_tien": 1771,
+      "ma_dong": [
+       "L10729327"
+      ]
+     },
+     {
+      "loai": "refund",
+      "don": "SO8205284",
+      "so_tien": 56000,
+      "ma_dong": [
+       "L14803028",
+       "CH81153030"
+      ]
+     },
+     {
+      "loai": "paid_later",
+      "don": "",
+      "so_tien": 100000,
+      "ma_dong": [
+       "FT79646639"
+      ]
+     }
+    ],
+    "hoi": {
+     "ai": "DOI_TAC",
+     "so_tien": 200000,
+     "ve": "phần trả thiếu"
+    }
+   }
+  }
+ }
+}

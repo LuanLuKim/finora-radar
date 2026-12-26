@@ -1,0 +1,196 @@
+{
+ "ma": "C1-M1",
+ "nang_luc": "C1",
+ "ten": "Cùng một hồ sơ được nhập lại nguyên vẹn",
+ "cho_de_sai": "Mở hồ sơ thứ hai",
+ "luat_lay_tu": "Ca mẫu",
+ "cham": [
+  "so_ho_so"
+ ],
+ "moc": {
+  "t0": {
+   "PO2611036374": {
+    "chenh": 258816,
+    "da_giai_thich": 258816,
+    "con_thieu": 0,
+    "trang_thai": "DU",
+    "khoan": [
+     {
+      "loai": "fee",
+      "don": "DH1938178",
+      "so_tien": 1012,
+      "ma_dong": [
+       "L30923403"
+      ]
+     },
+     {
+      "loai": "fee",
+      "don": "SO3605803",
+      "so_tien": 946,
+      "ma_dong": [
+       "L91791406"
+      ]
+     },
+     {
+      "loai": "fee",
+      "don": "SO7036250",
+      "so_tien": 8052,
+      "ma_dong": [
+       "L75706009"
+      ]
+     },
+     {
+      "loai": "fee",
+      "don": "WEB-9168796",
+      "so_tien": 649,
+      "ma_dong": [
+       "L75764712"
+      ]
+     },
+     {
+      "loai": "fee",
+      "don": "SO2732741",
+      "so_tien": 3223,
+      "ma_dong": [
+       "L90660815"
+      ]
+     },
+     {
+      "loai": "fee",
+      "don": "SO4732406",
+      "so_tien": 1155,
+      "ma_dong": [
+       "L30118518"
+      ]
+     },
+     {
+      "loai": "fee",
+      "don": "SO2882373",
+      "so_tien": 14784,
+      "ma_dong": [
+       "L65424221"
+      ]
+     },
+     {
+      "loai": "fee",
+      "don": "WEB-5024705",
+      "so_tien": 10307,
+      "ma_dong": [
+       "L42366824"
+      ]
+     },
+     {
+      "loai": "fee",
+      "don": "SO9759190",
+      "so_tien": 6688,
+      "ma_dong": [
+       "L79524027"
+      ]
+     },
+     {
+      "loai": "refund",
+      "don": "SO9759190",
+      "so_tien": 212000,
+      "ma_dong": [
+       "L26601128",
+       "CH12490830"
+      ]
+     }
+    ],
+    "so_ho_so": 1
+   }
+  },
+  "t1": {
+   "PO2611036374": {
+    "chenh": 258816,
+    "da_giai_thich": 258816,
+    "con_thieu": 0,
+    "trang_thai": "DU",
+    "khoan": [
+     {
+      "loai": "fee",
+      "don": "DH1938178",
+      "so_tien": 1012,
+      "ma_dong": [
+       "L30923403"
+      ]
+     },
+     {
+      "loai": "fee",
+      "don": "SO3605803",
+      "so_tien": 946,
+      "ma_dong": [
+       "L91791406"
+      ]
+     },
+     {
+      "loai": "fee",
+      "don": "SO7036250",
+      "so_tien": 8052,
+      "ma_dong": [
+       "L75706009"
+      ]
+     },
+     {
+      "loai": "fee",
+      "don": "WEB-9168796",
+      "so_tien": 649,
+      "ma_dong": [
+       "L75764712"
+      ]
+     },
+     {
+      "loai": "fee",
+      "don": "SO2732741",
+      "so_tien": 3223,
+      "ma_dong": [
+       "L90660815"
+      ]
+     },
+     {
+      "loai": "fee",
+      "don": "SO4732406",
+      "so_tien": 1155,
+      "ma_dong": [
+       "L30118518"
+      ]
+     },
+     {
+      "loai": "fee",
+      "don": "SO2882373",
+      "so_tien": 14784,
+      "ma_dong": [
+       "L65424221"
+      ]
+     },
+     {
+      "loai": "fee",
+      "don": "WEB-5024705",
+      "so_tien": 10307,
+      "ma_dong": [
+       "L42366824"
+      ]
+     },
+     {
+      "loai": "fee",
+      "don": "SO9759190",
+      "so_tien": 6688,
+      "ma_dong": [
+       "L79524027"
+      ]
+     },
+     {
+      "loai": "refund",
+      "don": "SO9759190",
+      "so_tien": 212000,
+      "ma_dong": [
+       "L26601128",
+       "CH12490830"
+      ]
+     }
+    ],
+    "so_ho_so": 1
+   }
+  }
+ }
+}

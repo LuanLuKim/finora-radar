@@ -7,7 +7,7 @@ from types import MappingProxyType
 from typing import Literal, Protocol
 
 PRINCIPAL_HEADER = 'X-Finora-Principal'
-Role = Literal['owner', 'manager', 'accountant']
+Role = Literal['owner', 'manager', 'accountant', 'importer']
 
 
 class AccountReader(Protocol):
@@ -36,5 +36,5 @@ def resolve_principal(db: AccountReader, account_id: str | None) -> Principal:
     if record is None or not record.get('name') or record.get('account_id') != account_id:
         raise PermissionError('unknown principal')
     roles = {member['merchant_id']: member['access'] for member in record['merchants']
-             if member['access'] in ('owner', 'manager', 'accountant')}
+             if member['access'] in ('owner', 'manager', 'accountant', 'importer')}
     return Principal(account_id, record['name'], roles)

@@ -436,7 +436,7 @@
       <dl><dt>Tiền vào</dt><dd>${refsOf(group.links.map((item) => item.source))}</dd>
         <dt>Trả cho</dt><dd>${refsOf(group.links.filter(paid).map((item) => item.order))}</dd>
         ${group.links.every(paid) ? '' : `<dt>Trừ của</dt><dd>${refsOf(group.links.filter((item) => !paid(item)).map((item) => item.order))}</dd>`}
-        <dt>Số tiền</dt><dd><b class="num">${money(group.total_vnd)}</b> <span class="ac-muted">hai bên bằng nhau${group.after_fee ? ' sau phí của đối tác' : ''}${group.taken_off_vnd ? `, đã trừ ${money(group.taken_off_vnd)} hoàn tiền hoặc cước hàng trả` : ''}</span></dd>
+        <dt>Số tiền</dt><dd><b class="num">${money(group.total_vnd)}</b> <span class="ac-muted">${group.left_vnd ? `trả đủ đơn, còn dư ${money(group.left_vnd)} để riêng, chưa rõ là tiền gì` : 'hai bên bằng nhau'}${group.after_fee ? ' sau phí của đối tác' : ''}${group.taken_off_vnd ? `, đã trừ ${money(group.taken_off_vnd)} hoàn tiền hoặc cước hàng trả` : ''}</span></dd>
         ${group.support.length ? `<dt>Lời ghi</dt><dd class="ac-quotes">${group.support.map((item) => `<span>“${text(item.quote)}” ${refLink(item.ref)}</span>`).join('')}</dd>` : ''}${compared(group.checks, group.links.find(paid)?.target)}</dl>
       <p class="ac-muted">Số dư và sổ chưa thay đổi.</p></div>`).join('');
   }

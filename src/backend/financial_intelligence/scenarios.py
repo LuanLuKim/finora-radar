@@ -12,6 +12,8 @@ from datetime import date, datetime, timedelta
 
 from backend.common.calendar import BusinessCalendar
 from backend.common.canonical import digest
+from backend.common.fee_terms import replaced_ids
+from backend.common.money import processing_fee, FEE_ASSUMPTION
 
 MAX_BPS, MAX_DAYS = 10_000, 60
 
@@ -27,8 +29,16 @@ class Terms:
     due_days: int                    # business days after the transaction day
     cutoff_hour: int
     fixed_fee_vnd: int = 0
+    min_vnd: int | None = None
+    max_vnd: int | None = None
+    # Trial terms can split on a new date. Their contract identity and amendment links stay intact.
+    contract_id: str | None = None
+    rail_code: str | None = None
+    received_at: str | None = None
+    supersedes: str | None = None
 
     def __post_init__(self):
+        processing_fee(0, self.percent_bps, self.fixed_fee_vnd, self.min_vnd, self.max_vnd)
         for name, high in (('percent_bps', MAX_BPS), ('due_days', MAX_DAYS), ('cutoff_hour', 24), ('fixed_fee_vnd', 10**9)):
             value = getattr(self, name)
             if type(value) is not int or not 0 <= value <= high:
@@ -71,19 +81,24 @@ def change_terms(terms: Iterable[Terms], partner_id: str, rail: str, start: date
     return out
 
 
-def _rule(terms: Terms) -> tuple:
-    return terms.percent_bps, terms.fixed_fee_vnd, terms.due_days, terms.cutoff_hour
-
-
 def _apply(sales: list[Sale], terms: list[Terms], calendar: BusinessCalendar | None) -> tuple[dict, list[dict]]:
     rows, problems = {}, defaultdict(list)
     for sale in sales:
         found = [t for t in terms if t.covers(sale)]
-        if calendar is None or len({_rule(t) for t in found}) != 1:
+        if any(t.supersedes for t in found):
+            links = {t.contract_id: (t.rail_code, t.received_at, t.supersedes)
+                     for t in terms if t.partner_id == sale.partner_id and t.rail == sale.rail}
+            try:
+                ignored = replaced_ids(links, {t.contract_id for t in found})
+            except ValueError:
+                problems['TERMS_CONFLICT'].append(sale.order_id)
+                continue
+            found = [t for t in found if t.contract_id not in ignored]
+        if calendar is None or len(found) != 1:
             problems['CALENDAR_MISSING' if calendar is None else 'TERMS_CONFLICT' if found else 'TERMS_MISSING'].append(sale.order_id)
             continue
         rule = found[0]
-        fee = (sale.amount_vnd * rule.percent_bps + 5000) // 10000 + rule.fixed_fee_vnd
+        fee = processing_fee(sale.amount_vnd, rule.percent_bps, rule.fixed_fee_vnd, rule.min_vnd, rule.max_vnd)
         start = calendar.base_day(sale.captured_at, rule.cutoff_hour)
         rows[sale.order_id] = fee, sale.amount_vnd - fee - sale.refund_vnd, calendar.add_business_days(start, rule.due_days)
     return rows, [dict(code=code, order_ids=sorted(found)) for code, found in sorted(problems.items())]
@@ -128,6 +143,8 @@ def compare(sales: Iterable[Sale], baseline: Iterable[Terms], scenario: Iterable
                delta=None, changed_ids=[], changed_orders=0, groups=[], assumptions=[
                    'Cùng tập giao dịch đã có, không dự báo doanh số.', 'Tiền ngân hàng đã ghi nhận giữ nguyên.',
                    'Ngày nhận là ngày dự kiến theo điều khoản và lịch làm việc đang dùng.'])
+    if any(t.min_vnd is not None or t.max_vnd is not None for t in (*baseline, *scenario)):
+        out['assumptions'].append(FEE_ASSUMPTION)
     if problems:
         return out
     groups = defaultdict(lambda: dict(orders=0, changed_orders=0, fee_delta_vnd=0, net_delta_vnd=0))
